@@ -251,12 +251,12 @@ function tables(){
   // en orden de lectura la mueven antes o después en el libro.
   const C=escView==='c',rows=C?chronoScenes():S.escenas.slice();
   $('eC').setAttribute('aria-pressed',C);$('eN').setAttribute('aria-pressed',!C);
-  $('eHint').textContent=C?'Ordenadas por cuándo pasan (1 = lo más antiguo). Las flechas mueven la escena antes o después en el tiempo; «Se lee en» es su lugar en el libro.'
+  $('eHint').textContent=C?'Ordenadas por cuándo pasan (1 = lo más antiguo). Las flechas mueven la escena antes o después en el tiempo. En «Se lee en» escribe en qué lugar del libro va (1 = la primera que se lee).'
     :'Ordenadas como se leen. Las flechas mueven la escena antes o después en el libro; «Cuándo pasa» ordena el eje cronológico (1 = lo más antiguo).';
   $('eHead').innerHTML=C?'<th>Cuándo pasa</th><th>Escena</th><th>Se lee en</th><th></th>':'<th>#</th><th>Escena</th><th>Cuándo pasa</th><th></th>';
   $('tE').innerHTML=rows.map(e=>{const i=S.escenas.indexOf(e);
    const num=`<input data-k="crono" type="number" value="${esc(e.crono)}" aria-label="Cuándo pasa" style="max-width:110px">`,tit=`<input data-k="titulo" value="${esc(e.titulo)}" aria-label="Escena">`;
-   return `<tr data-i="${i}">${C?`<td>${num}</td><td>${tit}</td><td class="n">${i+1}</td>`:`<td class="n">${i+1}</td><td>${tit}</td><td>${num}</td>`}
+   return `<tr data-i="${i}">${C?`<td>${num}</td><td>${tit}</td><td><input data-k="lee" type="number" min="1" max="${S.escenas.length}" value="${i+1}" aria-label="Se lee en" style="max-width:90px"></td>`:`<td class="n">${i+1}</td><td>${tit}</td><td>${num}</td>`}
    <td class="act"><button data-a="up" aria-label="${C?'Antes en el tiempo':'Subir'}">↑</button> <button data-a="down" aria-label="${C?'Después en el tiempo':'Bajar'}">↓</button> <button data-a="del" aria-label="Borrar escena">✕</button></td></tr>`}).join('');
 }
 // Escenas por cuándo pasan; si dos empatan, va primero la que se lee antes.
@@ -272,7 +272,7 @@ function changed(full){dirty=true;if(full)render();else chart();schedule()}
 function bindTable(id,list,onDel,onMove){
   const tb=$(id);
   tb.addEventListener('focusin',e=>{if(e.target.matches('input'))e.target.dataset.was='1'});
-  tb.addEventListener('input',e=>{const t=e.target,i=+t.closest('tr').dataset.i,k=t.dataset.k;if(!k)return;
+  tb.addEventListener('input',e=>{const t=e.target,i=+t.closest('tr').dataset.i,k=t.dataset.k;if(!k||k==='lee')return;
     if(t.dataset.was){snap();delete t.dataset.was}
     list()[i][k]=t.tagName==='SELECT'?t.value:(t.type==='number'?t.value:t.value);changed(t.tagName==='SELECT')});
   tb.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+b.closest('tr').dataset.i,L=list();snap();
@@ -289,6 +289,10 @@ bindTable('tP',()=>S.pistas,i=>S.pistas.splice(i,1));
 bindTable('tE',()=>S.escenas,i=>{const id=S.escenas[i].id;S.escenas.splice(i,1);
   S.pistas=S.pistas.filter(p=>p.escena!==id);S.arcos=S.arcos.filter(a=>a.escena!==id);S.misterios.forEach(m=>{if(m.abre===id)m.abre=S.escenas[0]?.id||'';if(m.cierra===id)m.cierra=''})},
   (i,d)=>{if(escView!=='c')return false;moveInTime(i,d)});
+// «Se lee en»: al confirmar el número, la escena pasa a ese lugar del libro.
+$('tE').addEventListener('change',e=>{const t=e.target;if(t.dataset.k!=='lee')return;const i=+t.closest('tr').dataset.i,N=S.escenas.length;
+  const j=Math.min(N,Math.max(1,Math.round(+t.value)||i+1))-1;if(j===i){t.value=i+1;return}
+  snap();const [e0]=S.escenas.splice(i,1);S.escenas.splice(j,0,e0);changed(true)});
 const setEscView=v=>{escView=v;tables()};
 $('eC').onclick=()=>setEscView('c');$('eN').onclick=()=>setEscView('n');
 
