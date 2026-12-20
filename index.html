@@ -92,6 +92,8 @@ td.act button{min-width:40px;padding:0 8px}
         <button id="axC" aria-pressed="false">Cronológico</button>
       </div>
       <button id="undo" title="Deshacer (Ctrl+Z)">Deshacer</button>
+      <button id="saveBtn" title="Guardar (Ctrl+S)">Guardar</button>
+      <button id="loadBtn" title="Cargar una historia desde un archivo .json">Cargar historia</button>
       <button id="fileBtn" class="main">Mis historias</button>
     </div>
   </div>
@@ -358,6 +360,15 @@ $('newBtn').onclick=async()=>{
   render();await save();listFiles()};
 $('copyBtn').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(S,null,2));status('Copiado. Pégalo en un archivo .json para respaldarlo.')}catch{status('No pude copiar al portapapeles.')}};
 $('impBtn').onclick=()=>$('imp').click();
+$('loadBtn').onclick=()=>$('imp').click();
+// Guardar: en la app escribe el archivo ya mismo; en el navegador descarga la historia como .json.
+async function saveNow(){
+  if(desk?.fs){clearTimeout(saveT);await save();return}
+  local();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,2)],{type:'application/json'}));
+  a.download=fname(S.titulo)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  status(`Descargado ${a.download}. Para retomarla, usa «Cargar historia».`)}
+$('saveBtn').onclick=saveNow;
+addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();saveNow()}});
 $('imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{snap();S=normalize(JSON.parse(await f.text()));sel=null;render();
   if(desk?.fs){file=await uniqueName(S.titulo);try{localStorage.setItem('telar-archivo',file)}catch{}}await save();listFiles()}catch(err){status(`No pude abrir el archivo: ${err.message}`)}e.target.value=''};
 
