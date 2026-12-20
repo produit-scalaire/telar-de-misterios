@@ -161,7 +161,7 @@ const sample=()=>({version:1,titulo:'La casa del lago',
   {id:'a1',personaje:'c1',escena:'e1',estado:'confía en su padre',causa:''},{id:'a2',personaje:'c1',escena:'e7',estado:'rompe con su padre',causa:'m1'},
   {id:'a3',personaje:'c2',escena:'e2',estado:'promete volver',causa:''},{id:'a4',personaje:'c2',escena:'e5',estado:'decide huir otra vez',causa:'m2'}]});
 
-let S=sample(),axis='n',sel=null,selA=null,hist=[],file=null,desk=null,dirty=false,saveT=null;
+let S=sample(),axis='n',sel=null,selA=null,hist=[],file=null,desk=null,dirty=false,saveT=null,naming=null;
 const color=m=>COLORS[S.misterios.indexOf(m)%COLORS.length];
 const order=()=>axis==='n'?S.escenas.slice():S.escenas.slice().sort((a,b)=>(+a.crono||0)-(+b.crono||0));
 
@@ -296,10 +296,17 @@ async function save(){
   if(desk?.fs&&file){
     try{await desk.fs.writeFile(`${DIR}/${file}`,JSON.stringify(S,null,2),'utf8');dirty=false;status(`Guardado en ${DIR}/${file} · ${new Date().toLocaleTimeString()}`)}
     catch(err){status(`No pude guardar el archivo: ${err.message}`)}
-  }else if(desk?.fs){status('Cambios sin archivo todavía: crea o abre una historia en «Mis historias».')}
+  }else if(desk?.fs){
+    // Sin archivo todavía: la app le pone nombre sola a partir del título y lo guarda.
+    if(naming)return naming;
+    naming=(async()=>{try{file=await uniqueName(S.titulo);try{localStorage.setItem('telar-archivo',file)}catch{}}
+      catch(err){file=null;status(`No pude crear el archivo: ${err.message}`)}finally{naming=null}
+      if(file){await save();listFiles()}})();
+    return naming}
   else status('Guardado solo en este navegador. Instala la app para guardar archivos en tu compu.');
 }
 const fname=t=>(t||'historia').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'-').toLowerCase().slice(0,60)||'historia';
+async function uniqueName(t){await desk.fs.mkdir(DIR,{recursive:true});let n=fname(t)+'.json',k=2;while(await desk.fs.exists(`${DIR}/${n}`))n=`${fname(t)}-${k++}.json`;return n}
 
 async function listFiles(){
   const ul=$('fileList');ul.innerHTML='';
@@ -321,12 +328,12 @@ $('fileBtn').onclick=()=>{const f=$('files');f.classList.toggle('on');if(f.class
 $('newBtn').onclick=async()=>{
   const t=$('newname').value.trim()||'Historia nueva';
   S={version:1,titulo:t,escenas:[{id:uid('e'),titulo:'Primera escena',crono:1}],misterios:[],pistas:[],personajes:[],arcos:[]};hist=[];sel=null;$('newname').value='';
-  if(desk?.fs){let n=fname(t)+'.json',k=2;try{await desk.fs.mkdir(DIR,{recursive:true});while(await desk.fs.exists(`${DIR}/${n}`))n=`${fname(t)}-${k++}.json`}catch{}file=n;try{localStorage.setItem('telar-archivo',n)}catch{}}
+  if(desk?.fs){let n=fname(t)+'.json';try{n=await uniqueName(t)}catch{}file=n;try{localStorage.setItem('telar-archivo',n)}catch{}}
   render();await save();listFiles()};
 $('copyBtn').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(S,null,2));status('Copiado. Pégalo en un archivo .json para respaldarlo.')}catch{status('No pude copiar al portapapeles.')}};
 $('impBtn').onclick=()=>$('imp').click();
 $('imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{snap();S=normalize(JSON.parse(await f.text()));sel=null;render();
-  if(desk?.fs){file=fname(S.titulo)+'.json';}await save();listFiles()}catch(err){status(`No pude abrir el archivo: ${err.message}`)}e.target.value=''};
+  if(desk?.fs){file=await uniqueName(S.titulo);try{localStorage.setItem('telar-archivo',file)}catch{}}await save();listFiles()}catch(err){status(`No pude abrir el archivo: ${err.message}`)}e.target.value=''};
 
 function icon(){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle='#2b1f4b';g.beginPath();g.roundRect(0,0,256,256,56);g.fill();
   [['#6a8cff',40,70,150],['#ff9a3c',80,118,110],['#ff5d73',60,166,156]].forEach(([col,x,y,w])=>{g.fillStyle=col;g.beginPath();g.roundRect(x,y,w,26,13);g.fill()});return c.toDataURL('image/png')}
@@ -335,12 +342,13 @@ function icon(){const c=document.createElement('canvas');c.width=c.height=256;co
 try{const d=localStorage.getItem('telar-borrador');if(d)S=normalize(JSON.parse(d))}catch{}
 render();status('Guardado solo en este navegador. Instala la app para guardar archivos en tu compu.');
 (async()=>{
-  desk=await window.claude?.use?.('desktop').catch(()=>null)??null;
+  desk=window.telarDesktop??await window.claude?.use?.('desktop').catch(()=>null)??null;
   if(desk?.fs){
     desk.app.dock.setIcon(icon()).catch(()=>{});
     let st='prompt';try{st=await desk.permissions.state('full-access')}catch{}
     const last=(()=>{try{return localStorage.getItem('telar-archivo')}catch{return null}})();
     if(st==='granted'&&last&&await desk.fs.exists(`${DIR}/${last}`).catch(()=>false))openFile(last);
+    else if(window.telarDesktop)await save();
     else status('App instalada. Abre «Mis historias» para elegir o crear una historia en tu compu.');
   }else{
     const s=await desk?.install?.state?.().catch(()=>null);

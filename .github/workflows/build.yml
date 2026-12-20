@@ -1,0 +1,48 @@
+name: Instalador de Windows
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist:win
+
+      - name: Guardar el instalador
+        uses: actions/upload-artifact@v4
+        with:
+          name: Telar-de-misterios-Windows
+          path: dist/*.exe
+          retention-days: 14
+
+      # Cada push a main publica una versión (release) con el instalador.
+      # La versión sale de "version" en package.json: súbela antes de fusionar a main.
+      - name: Publicar versión
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="v$(node -p "require('./package.json').version")"
+          if gh release view "$v" >/dev/null 2>&1; then
+            gh release upload "$v" dist/*.exe --clobber
+          else
+            gh release create "$v" dist/*.exe --target "$GITHUB_SHA" --title "Telar de misterios $v" --generate-notes
+          fi

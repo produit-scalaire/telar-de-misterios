@@ -1,0 +1,38 @@
+{
+  "name": "telar-de-misterios",
+  "productName": "Telar de misterios",
+  "version": "1.0.0",
+  "description": "Herramienta para planear la tensión de una historia: misterios, pistas y revelaciones sobre una línea de tiempo.",
+  "main": "desktop/main.js",
+  "author": "Daniel",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "dist:win": "electron-builder --win --publish never",
+    "dist:linux": "electron-builder --linux dir --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.telar.misterios",
+    "productName": "Telar de misterios",
+    "files": ["index.html", "desktop/**", "build/icon.png", "package.json"],
+    "directories": { "output": "dist" },
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "icon": "build/icon.png",
+      "artifactName": "Telar-de-misterios-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Telar de misterios"
+    }
+  }
+}
