@@ -30,6 +30,8 @@ header button.main{background:var(--acc);border-color:var(--acc)}
 #status{font-size:13px;opacity:.8;max-width:1240px;margin:8px auto 0;min-height:20px}
 .seg{display:inline-flex;border:1px solid #ffffff40;border-radius:8px;overflow:hidden}
 .seg button{border:0;border-radius:0}.seg button[aria-pressed=true]{background:#ffffff26;font-weight:600}
+.view button[aria-pressed=true]{background:var(--field);border-color:var(--field);color:var(--onfield);font-weight:600}
+#eHead th{white-space:nowrap}
 #chartwrap{background:var(--field);padding:16px clamp(16px,4vw,40px) 28px}
 #chart{max-width:1240px;margin:auto;background:var(--bg);border-radius:14px;padding:16px;overflow-x:auto}
 .grid{display:grid;align-items:center;row-gap:6px;min-width:min-content}
@@ -90,6 +92,8 @@ td.act button{min-width:40px;padding:0 8px}
         <button id="axC" aria-pressed="false">Cronológico</button>
       </div>
       <button id="undo" title="Deshacer (Ctrl+Z)">Deshacer</button>
+      <button id="saveBtn" title="Guardar (Ctrl+S)">Guardar</button>
+      <button id="loadBtn" title="Cargar una historia desde un archivo .json">Cargar historia</button>
       <button id="fileBtn" class="main">Mis historias</button>
     </div>
   </div>
@@ -127,8 +131,12 @@ td.act button{min-width:40px;padding:0 8px}
   </section>
   <section>
     <h2>Escenas</h2>
-    <p class="hint">El orden de la lista es el orden de lectura. La columna «Cuándo pasa» ordena el eje cronológico (1 = lo más antiguo).</p>
-    <table class="stack"><thead><tr><th>#</th><th>Escena</th><th>Cuándo pasa</th><th></th></tr></thead><tbody id="tE"></tbody></table>
+    <div class="bar view" role="group" aria-label="Ordenar escenas" style="margin-bottom:8px">
+      <button id="eC" aria-pressed="true">Orden cronológico</button>
+      <button id="eN" aria-pressed="false">Orden de lectura</button>
+    </div>
+    <p class="hint" id="eHint"></p>
+    <table class="stack"><thead><tr id="eHead"></tr></thead><tbody id="tE"></tbody></table>
     <button class="add" id="addE">Agregar escena</button>
   </section>
   <p class="sample">La historia que aparece al abrir es un ejemplo inventado.</p>
@@ -161,7 +169,7 @@ const sample=()=>({version:1,titulo:'La casa del lago',
   {id:'a1',personaje:'c1',escena:'e1',estado:'confía en su padre',causa:''},{id:'a2',personaje:'c1',escena:'e7',estado:'rompe con su padre',causa:'m1'},
   {id:'a3',personaje:'c2',escena:'e2',estado:'promete volver',causa:''},{id:'a4',personaje:'c2',escena:'e5',estado:'decide huir otra vez',causa:'m2'}]});
 
-let S=sample(),axis='n',sel=null,selA=null,hist=[],file=null,desk=null,dirty=false,saveT=null,naming=null;
+let S=sample(),axis='n',escView='c',sel=null,selA=null,hist=[],file=null,desk=null,dirty=false,saveT=null,naming=null;
 const color=m=>COLORS[S.misterios.indexOf(m)%COLORS.length];
 const order=()=>axis==='n'?S.escenas.slice():S.escenas.slice().sort((a,b)=>(+a.crono||0)-(+b.crono||0));
 
@@ -241,24 +249,37 @@ function tables(){
    <td><input data-k="estado" value="${esc(a.estado)}" aria-label="Cómo queda"></td>
    <td><select data-k="causa" aria-label="Lo provoca"><option value="">— nada en particular —</option>${S.misterios.map(m=>`<option value="${esc(m.id)}"${m.id===a.causa?' selected':''}>${esc(m.pregunta)}</option>`).join('')}</select></td>
    <td class="act"><button data-a="del" aria-label="Borrar cambio">✕</button></td></tr>`).join('');
-  $('tE').innerHTML=S.escenas.map((e,i)=>`<tr data-i="${i}"><td class="n">${i+1}</td>
-   <td><input data-k="titulo" value="${esc(e.titulo)}" aria-label="Escena"></td>
-   <td><input data-k="crono" type="number" value="${esc(e.crono)}" aria-label="Cuándo pasa" style="max-width:110px"></td>
-   <td class="act"><button data-a="up" aria-label="Subir">↑</button> <button data-a="down" aria-label="Bajar">↓</button> <button data-a="del" aria-label="Borrar escena">✕</button></td></tr>`).join('');
+  // Escenas: en orden cronológico (por defecto) las flechas mueven la escena antes o después en el tiempo;
+  // en orden de lectura la mueven antes o después en el libro.
+  const C=escView==='c',rows=C?chronoScenes():S.escenas.slice();
+  $('eC').setAttribute('aria-pressed',C);$('eN').setAttribute('aria-pressed',!C);
+  $('eHint').textContent=C?'Ordenadas por cuándo pasan (1 = lo más antiguo). Las flechas mueven la escena antes o después en el tiempo. En «Se lee en» escribe en qué lugar del libro va (1 = la primera que se lee).'
+    :'Ordenadas como se leen. Las flechas mueven la escena antes o después en el libro; «Cuándo pasa» ordena el eje cronológico (1 = lo más antiguo).';
+  $('eHead').innerHTML=C?'<th>Cuándo pasa</th><th>Escena</th><th>Se lee en</th><th></th>':'<th>#</th><th>Escena</th><th>Cuándo pasa</th><th></th>';
+  $('tE').innerHTML=rows.map(e=>{const i=S.escenas.indexOf(e);
+   const num=`<input data-k="crono" type="number" value="${esc(e.crono)}" aria-label="Cuándo pasa" style="max-width:110px">`,tit=`<input data-k="titulo" value="${esc(e.titulo)}" aria-label="Escena">`;
+   return `<tr data-i="${i}">${C?`<td>${num}</td><td>${tit}</td><td><input data-k="lee" type="number" min="1" max="${S.escenas.length}" value="${i+1}" aria-label="Se lee en" style="max-width:90px"></td>`:`<td class="n">${i+1}</td><td>${tit}</td><td>${num}</td>`}
+   <td class="act"><button data-a="up" aria-label="${C?'Antes en el tiempo':'Subir'}">↑</button> <button data-a="down" aria-label="${C?'Después en el tiempo':'Bajar'}">↓</button> <button data-a="del" aria-label="Borrar escena">✕</button></td></tr>`}).join('');
 }
+// Escenas por cuándo pasan; si dos empatan, va primero la que se lee antes.
+function chronoScenes(){return S.escenas.map((e,i)=>[e,i]).sort((a,b)=>((+a[0].crono||0)-(+b[0].crono||0))||a[1]-b[1]).map(x=>x[0])}
+// Mueve una escena un paso antes (d=-1) o después (d=1) en el tiempo y deja «Cuándo pasa» como 1, 2, 3…
+function moveInTime(i,d){const L=chronoScenes(),k=L.indexOf(S.escenas[i]),j=k+d;if(j<0||j>=L.length)return;
+  [L[k],L[j]]=[L[j],L[k]];L.forEach((e,n)=>e.crono=n+1)}
 
 function render(){$('title').value=S.titulo;chart();tables()}
 function snap(){hist.push(JSON.stringify(S));if(hist.length>100)hist.shift()}
 function changed(full){dirty=true;if(full)render();else chart();schedule()}
 
-function bindTable(id,list,onDel){
+function bindTable(id,list,onDel,onMove){
   const tb=$(id);
   tb.addEventListener('focusin',e=>{if(e.target.matches('input'))e.target.dataset.was='1'});
-  tb.addEventListener('input',e=>{const t=e.target,i=+t.closest('tr').dataset.i,k=t.dataset.k;if(!k)return;
+  tb.addEventListener('input',e=>{const t=e.target,i=+t.closest('tr').dataset.i,k=t.dataset.k;if(!k||k==='lee')return;
     if(t.dataset.was){snap();delete t.dataset.was}
     list()[i][k]=t.tagName==='SELECT'?t.value:(t.type==='number'?t.value:t.value);changed(t.tagName==='SELECT')});
   tb.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+b.closest('tr').dataset.i,L=list();snap();
     if(b.dataset.a==='del')onDel(i);
+    else if(onMove&&(b.dataset.a==='up'||b.dataset.a==='down')){if(onMove(i,b.dataset.a==='up'?-1:1)!==false){changed(true);return}}
     if(b.dataset.a==='up'&&i>0)[L[i-1],L[i]]=[L[i],L[i-1]];
     if(b.dataset.a==='down'&&i<L.length-1)[L[i+1],L[i]]=[L[i],L[i+1]];
     changed(true)});
@@ -268,7 +289,14 @@ bindTable('tC',()=>S.personajes,i=>{const id=S.personajes[i].id;S.personajes.spl
 bindTable('tA',()=>S.arcos,i=>S.arcos.splice(i,1));
 bindTable('tP',()=>S.pistas,i=>S.pistas.splice(i,1));
 bindTable('tE',()=>S.escenas,i=>{const id=S.escenas[i].id;S.escenas.splice(i,1);
-  S.pistas=S.pistas.filter(p=>p.escena!==id);S.arcos=S.arcos.filter(a=>a.escena!==id);S.misterios.forEach(m=>{if(m.abre===id)m.abre=S.escenas[0]?.id||'';if(m.cierra===id)m.cierra=''})});
+  S.pistas=S.pistas.filter(p=>p.escena!==id);S.arcos=S.arcos.filter(a=>a.escena!==id);S.misterios.forEach(m=>{if(m.abre===id)m.abre=S.escenas[0]?.id||'';if(m.cierra===id)m.cierra=''})},
+  (i,d)=>{if(escView!=='c')return false;moveInTime(i,d)});
+// «Se lee en»: al confirmar el número, la escena pasa a ese lugar del libro.
+$('tE').addEventListener('change',e=>{const t=e.target;if(t.dataset.k!=='lee')return;const i=+t.closest('tr').dataset.i,N=S.escenas.length;
+  const j=Math.min(N,Math.max(1,Math.round(+t.value)||i+1))-1;if(j===i){t.value=i+1;return}
+  snap();const [e0]=S.escenas.splice(i,1);S.escenas.splice(j,0,e0);changed(true)});
+const setEscView=v=>{escView=v;tables()};
+$('eC').onclick=()=>setEscView('c');$('eN').onclick=()=>setEscView('n');
 
 $('addM').onclick=()=>{if(!S.escenas.length){status('Primero agrega una escena.');return}snap();const m={id:uid('m'),pregunta:'Nuevo misterio',abre:S.escenas[0].id,cierra:'',peso:2};S.misterios.push(m);sel=m.id;changed(true);$('tM').lastElementChild?.querySelector('input')?.select()};
 $('addP').onclick=()=>{if(!S.misterios.length||!S.escenas.length){status('Necesitas al menos un misterio y una escena.');return}snap();S.pistas.push({id:uid('p'),misterio:(S.misterios.find(m=>m.id===sel)||S.misterios[0]).id,escena:S.escenas[0].id,tipo:'real'});changed(true)};
@@ -332,6 +360,15 @@ $('newBtn').onclick=async()=>{
   render();await save();listFiles()};
 $('copyBtn').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(S,null,2));status('Copiado. Pégalo en un archivo .json para respaldarlo.')}catch{status('No pude copiar al portapapeles.')}};
 $('impBtn').onclick=()=>$('imp').click();
+$('loadBtn').onclick=()=>$('imp').click();
+// Guardar: en la app escribe el archivo ya mismo; en el navegador descarga la historia como .json.
+async function saveNow(){
+  if(desk?.fs){clearTimeout(saveT);await save();return}
+  local();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,2)],{type:'application/json'}));
+  a.download=fname(S.titulo)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  status(`Descargado ${a.download}. Para retomarla, usa «Cargar historia».`)}
+$('saveBtn').onclick=saveNow;
+addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();saveNow()}});
 $('imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{snap();S=normalize(JSON.parse(await f.text()));sel=null;render();
   if(desk?.fs){file=await uniqueName(S.titulo);try{localStorage.setItem('telar-archivo',file)}catch{}}await save();listFiles()}catch(err){status(`No pude abrir el archivo: ${err.message}`)}e.target.value=''};
 
