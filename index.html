@@ -6,6 +6,10 @@
 <title>Telar de misterios</title>
 <meta name="claude:search" content="Herramienta para planear la tensión de una novela o un cuento. Cada misterio es una barra sobre el eje de escenas, desde que se plantea hasta que se resuelve, con pistas reales y falsas marcadas encima y una curva de tensión arriba. Se puede alternar entre orden de lectura y orden cronológico. Debajo hay un carril por personaje con sus cambios, unidos por líneas punteadas a la revelación que los provoca. Se instala como app de escritorio que guarda cada historia como archivo.">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2b1f4b">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -103,6 +107,21 @@ td.act button{min-width:40px;padding:0 8px}
 <main>
   <section id="files" aria-label="Archivos">
     <h2>Mis historias</h2>
+    <div id="drive" hidden>
+      <p class="hint" id="driveHint">Guarda tus historias en tu Google Drive, cifradas con una contraseña que solo tú sabes. Se sincronizan solas entre tus dispositivos. Google solo ve texto ilegible.</p>
+      <div class="bar"><button id="driveBtn" class="main">Conectar Google Drive</button></div>
+      <form id="pwForm" hidden autocomplete="on">
+        <p class="hint" id="pwHint"></p>
+        <input type="text" name="username" value="Telar de misterios" autocomplete="username" hidden>
+        <div class="bar" style="max-width:520px">
+          <input id="pw" type="password" placeholder="Contraseña" autocomplete="current-password" required minlength="8">
+          <input id="pw2" type="password" placeholder="Repite la contraseña" autocomplete="new-password" hidden>
+        </div>
+        <label class="hint" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input id="pwKeep" type="checkbox" style="width:auto;min-height:0" checked> Recordar en este dispositivo</label>
+        <div class="bar" style="margin-top:8px"><button id="pwBtn" class="main" type="submit">Desbloquear</button></div>
+      </form>
+      <div class="bar" id="driveOn" hidden style="margin-bottom:8px"><span class="hint" style="margin:0">Conectado a Drive · cifrado</span><button id="driveOff" type="button">Olvidar en este dispositivo</button></div>
+    </div>
     <p class="hint" id="filesHint"></p>
     <ul id="fileList"></ul>
     <div class="bar"><input id="newname" placeholder="Nombre de la nueva historia"><button id="newBtn" class="main">Crear historia nueva</button></div>
@@ -141,8 +160,12 @@ td.act button{min-width:40px;padding:0 8px}
   </section>
   <p class="sample">La historia que aparece al abrir es un ejemplo inventado.</p>
 </main>
+<script src="cripto.js"></script>
+<script src="drive.js"></script>
 <script>
 {
+// ID de cliente OAuth de Google (tipo «Aplicación web»). No es secreto: identifica la página ante Google.
+const GOOGLE_CLIENT_ID='225794679442-kertp5khpaa68qh1sqc2in7h9sv4q01q.apps.googleusercontent.com';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const COLORS=['var(--c1)','var(--c2)','var(--c3)','var(--c4)','var(--c5)','var(--c6)'];
@@ -318,12 +341,20 @@ addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!e.target
 function normalize(d){if(!d||!Array.isArray(d.escenas))throw new Error('No parece un archivo de historia.');
   return {version:1,titulo:d.titulo||'Sin título',escenas:d.escenas,misterios:(d.misterios||[]).map(m=>({...m,peso:m.peso??m.importancia??2})),pistas:d.pistas||[],personajes:d.personajes||[],arcos:d.arcos||[]}}
 function local(){try{localStorage.setItem('telar-borrador',JSON.stringify(S))}catch{}}
-function schedule(){clearTimeout(saveT);saveT=setTimeout(save,700)}
+function schedule(){clearTimeout(saveT);saveT=setTimeout(save,desk?.kind==='drive'?1500:700)}
 async function save(){
   local();
   if(desk?.fs&&file){
-    try{await desk.fs.writeFile(`${DIR}/${file}`,JSON.stringify(S,null,2),'utf8');dirty=false;status(`Guardado en ${DIR}/${file} · ${new Date().toLocaleTimeString()}`)}
-    catch(err){status(`No pude guardar el archivo: ${err.message}`)}
+    const name=file;
+    try{await desk.fs.writeFile(`${DIR}/${name}`,JSON.stringify(S,null,2),'utf8');if(name===file)dirty=false;
+      status(`${desk.kind==='drive'?`Guardado y cifrado en Drive (${name.replace(/\.json$/,'')})`:`Guardado en ${DIR}/${name}`} · ${new Date().toLocaleTimeString()}`)}
+    catch(err){
+      if(err.code==='conflict'){
+        // Otro dispositivo cambió la historia: guardamos lo de aquí como copia para no perder nada.
+        file=await uniqueName(S.titulo+' (copia de este dispositivo)');try{localStorage.setItem('telar-archivo',file)}catch{}
+        await save();listFiles();status(`Otro dispositivo había cambiado «${name.replace(/\.json$/,'')}». Guardé tus cambios aparte como «${file.replace(/\.json$/,'')}».`);return}
+      if(err.code==='auth')driveNeedsLogin(err.message);
+      else status(`No pude guardar: ${err.message}`)}
   }else if(desk?.fs){
     // Sin archivo todavía: la app le pone nombre sola a partir del título y lo guarda.
     if(naming)return naming;
@@ -338,18 +369,20 @@ async function uniqueName(t){await desk.fs.mkdir(DIR,{recursive:true});let n=fna
 
 async function listFiles(){
   const ul=$('fileList');ul.innerHTML='';
-  if(!desk?.fs){$('filesHint').textContent='En el navegador no puedo tocar tu disco. Instala la app (botón de abajo) y cada historia se guardará como archivo en Documentos/Mis historias. Mientras tanto puedes copiar o abrir un .json.';return}
+  if(!desk?.fs){$('filesHint').textContent=driveAvailable()?'Mientras no conectes Drive, la historia se guarda solo en este navegador. También puedes copiarla o abrir un .json.':'En el navegador no puedo tocar tu disco. Instala la app y cada historia se guardará como archivo en Documentos/Mis historias. Mientras tanto puedes copiar o abrir un .json.';return}
   try{
     await desk.fs.mkdir(DIR,{recursive:true});
     const ents=(await desk.fs.readdir(DIR)).filter(e=>e.isFile&&e.name.endsWith('.json'));
-    $('filesHint').textContent=ents.length?`Carpeta: ${DIR}. Toca una para abrirla.`:`Carpeta: ${DIR}. Todavía no hay historias: crea una.`;
+    ul.innerHTML='';
+    const where=desk.kind==='drive'?'Tu Drive, carpeta «Telar de misterios» (cifrada)':`Carpeta: ${DIR}`;
+    $('filesHint').textContent=ents.length?`${where}. Toca una para abrirla.`:`${where}. Todavía no hay historias: crea una.`;
     ents.forEach(e=>{const li=document.createElement('li'),b=document.createElement('button');b.textContent=e.name.replace(/\.json$/,'');if(e.name===file)b.className='main';b.onclick=()=>openFile(e.name);li.append(b);ul.append(li)});
-    const sb=document.createElement('button');sb.textContent='Ver carpeta';sb.onclick=()=>desk.shell.showItemInFolder(`${DIR}/${file||''}`).catch(()=>{});ul.append(sb);
-  }catch(err){$('filesHint').textContent=`No pude leer la carpeta (${err.message}). Revisa los permisos de la app.`}
+    if(desk.shell){const sb=document.createElement('button');sb.textContent='Ver carpeta';sb.onclick=()=>desk.shell.showItemInFolder(`${DIR}/${file||''}`).catch(()=>{});ul.append(sb)}
+  }catch(err){if(err.code==='auth')driveNeedsLogin(err.message);$('filesHint').textContent=`No pude leer ${desk.kind==='drive'?'Drive':'la carpeta'} (${err.message}).`}
 }
 async function openFile(name){
   try{const d=normalize(JSON.parse(await desk.fs.readFile(`${DIR}/${name}`,'utf8')));S=d;file=name;hist=[];sel=null;
-    try{localStorage.setItem('telar-archivo',name)}catch{}render();listFiles();status(`Abierto ${DIR}/${name}`)}
+    dirty=false;try{localStorage.setItem('telar-archivo',name)}catch{}render();listFiles();status(desk.kind==='drive'?`Abierta «${name.replace(/\.json$/,'')}» desde Drive`:`Abierto ${DIR}/${name}`)}
   catch(err){status(`No pude abrir ${name}: ${err.message}`)}
 }
 $('fileBtn').onclick=()=>{const f=$('files');f.classList.toggle('on');if(f.classList.contains('on')){listFiles();f.scrollIntoView({behavior:'smooth'})}};
@@ -372,6 +405,49 @@ addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()===
 $('imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{snap();S=normalize(JSON.parse(await f.text()));sel=null;render();
   if(desk?.fs){file=await uniqueName(S.titulo);try{localStorage.setItem('telar-archivo',file)}catch{}}await save();listFiles()}catch(err){status(`No pude abrir el archivo: ${err.message}`)}e.target.value=''};
 
+/* ---- Google Drive (solo en la página web) ---- */
+let drive=null;
+function driveAvailable(){return !window.telarDesktop&&!!window.TelarDrive&&(location.protocol==='https:'||location.hostname==='localhost')}
+function driveNeedsLogin(msg){$('files').classList.add('on');$('driveBtn').hidden=false;$('driveBtn').textContent='Reconectar Google Drive';status(msg)}
+async function driveReady(){
+  desk={kind:'drive',fs:drive.fs,permissions:{state:async()=>'granted'},app:{dock:{setIcon:async()=>{}}}};
+  $('pwForm').hidden=true;$('driveBtn').hidden=true;$('driveOn').hidden=false;$('driveHint').hidden=true;
+  const last=(()=>{try{return localStorage.getItem('telar-archivo')}catch{return null}})();
+  if(last&&await drive.fs.exists(`${DIR}/${last}`).catch(()=>false))await openFile(last);
+  else{file=null;await save()}
+  listFiles();
+}
+$('driveBtn').onclick=async()=>{
+  if(!GOOGLE_CLIENT_ID){status('Falta configurar el ID de cliente de Google en la página (ver README).');return}
+  try{
+    drive=drive||TelarDrive.createDrive(GOOGLE_CLIENT_ID);
+    status('Conectando con Google…');await drive.signIn(true);
+    if(drive.ready){$('driveBtn').hidden=true;$('driveOn').hidden=false;status('Reconectado.');schedule();return}
+    const exists=await drive.hasVault();
+    if(exists){const k=await TelarDrive.recallKey();if(k&&await drive.checkKey(k)){drive.useKey(k);await driveReady();return}}
+    $('pwForm').hidden=false;$('pwForm').dataset.mode=exists?'abrir':'crear';$('pw2').hidden=exists;$('pw2').required=!exists;
+    $('pwHint').textContent=exists?'Escribe tu contraseña para descifrar tus historias.':'Crea una contraseña para cifrar tus historias (mínimo 8 caracteres). Nadie más la conoce, ni Google ni yo: si la olvidas, las historias no se pueden recuperar.';
+    $('pwBtn').textContent=exists?'Desbloquear':'Crear contraseña';$('pw').value='';$('pw2').value='';$('pw').focus();
+    status(exists?'Conectado. Falta tu contraseña.':'Conectado. Crea tu contraseña.');
+  }catch(err){status(`No pude conectar con Drive: ${err.message}`)}
+};
+$('pwForm').onsubmit=async e=>{e.preventDefault();const crear=$('pwForm').dataset.mode==='crear',pw=$('pw').value;
+  if(crear&&pw!==$('pw2').value){status('Las contraseñas no coinciden.');return}
+  $('pwBtn').disabled=true;status(crear?'Creando la llave…':'Descifrando…');
+  try{if(crear)await drive.createVault(pw);else await drive.unlock(pw);
+    if($('pwKeep').checked)await TelarDrive.rememberKey(drive.key).catch(()=>{});
+    $('pw').value='';$('pw2').value='';await driveReady()}
+  catch(err){status(err.message)}finally{$('pwBtn').disabled=false}};
+$('driveOff').onclick=async()=>{await TelarDrive.forgetKey();try{localStorage.removeItem('telar-drive');localStorage.removeItem('telar-archivo')}catch{}location.reload()};
+// Sincronización: al volver a la página (o cada 30 s si está a la vista) trae lo que cambió en otro dispositivo.
+async function pull(){
+  if(desk?.kind!=='drive'||!file||dirty||document.hidden)return;
+  try{if(await drive.remoteChanged(file)){const sx=scrollY;await openFile(file);scrollTo(0,sx);status('Actualizada con los cambios de otro dispositivo.')}}catch{}
+}
+document.addEventListener('visibilitychange',pull);setInterval(pull,30000);
+// Instalable en el celular y usable sin conexión (solo en la página web).
+if(location.protocol==='https:'&&'serviceWorker' in navigator&&!window.telarDesktop)navigator.serviceWorker.register('sw.js').catch(()=>{});
+
 function icon(){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle='#2b1f4b';g.beginPath();g.roundRect(0,0,256,256,56);g.fill();
   [['#6a8cff',40,70,150],['#ff9a3c',80,118,110],['#ff5d73',60,166,156]].forEach(([col,x,y,w])=>{g.fillStyle=col;g.beginPath();g.roundRect(x,y,w,26,13);g.fill()});return c.toDataURL('image/png')}
 
@@ -387,6 +463,11 @@ render();status('Guardado solo en este navegador. Instala la app para guardar ar
     if(st==='granted'&&last&&await desk.fs.exists(`${DIR}/${last}`).catch(()=>false))openFile(last);
     else if(window.telarDesktop)await save();
     else status('App instalada. Abre «Mis historias» para elegir o crear una historia en tu compu.');
+  }else if(driveAvailable()){
+    $('drive').hidden=false;
+    // Si ya usó Drive en este dispositivo, abre el panel listo para un toque.
+    if(localStorage.getItem('telar-drive')==='1'){$('files').classList.add('on');listFiles();status('Toca «Conectar Google Drive» para abrir tus historias.')}
+    else status('Guardado solo en este navegador. Conecta Google Drive en «Mis historias» para tenerlas en todos tus dispositivos.');
   }else{
     const s=await desk?.install?.state?.().catch(()=>null);
     if(s==='available'||s==='installed'){const b=document.createElement('button');b.className='main';b.textContent=s==='installed'?'Abrir la app':'Instalar como app';

@@ -1,7 +1,7 @@
 {
   "name": "telar-de-misterios",
   "productName": "Telar de misterios",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Herramienta para planear la tensión de una historia: misterios, pistas y revelaciones sobre una línea de tiempo.",
   "main": "desktop/main.js",
   "author": "Daniel",
@@ -20,10 +20,28 @@
   "build": {
     "appId": "com.telar.misterios",
     "productName": "Telar de misterios",
-    "files": ["index.html", "desktop/**", "build/icon.png", "package.json"],
-    "directories": { "output": "dist" },
+    "files": [
+      "index.html",
+      "cripto.js",
+      "drive.js",
+      "icons/**",
+      "manifest.webmanifest",
+      "desktop/**",
+      "build/icon.png",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist"
+    },
     "win": {
-      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
       "icon": "build/icon.png",
       "artifactName": "Telar-de-misterios-Setup-${version}.${ext}"
     },
