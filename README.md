@@ -20,13 +20,33 @@ La app guarda cada historia sola, como archivo `.json`, en **Documentos\Mis hist
 
 Windows puede mostrar el aviso de SmartScreen porque el instalador no está firmado: «Más información» → «Ejecutar de todas formas».
 
-## Usarla en el navegador
+## Usarla en la web (PC y celular)
 
-`index.html` también funciona solo, abierto en cualquier navegador. Ahí la historia queda en el almacenamiento del navegador; usa **Copiar** o **Abrir archivo .json** para respaldarla.
+Ábrela en **https://produit-scalaire.github.io/telar-de-misterios/**. En el celular, «Añadir a la pantalla de inicio» la deja como app.
+
+En **Mis historias → Conectar Google Drive**, las historias se guardan en tu Drive, en la carpeta «Telar de misterios», y se sincronizan solas entre dispositivos:
+
+- **Cifradas de extremo a extremo.** Se cifran en el navegador (AES-GCM de 256 bits, con la clave derivada de tu contraseña por PBKDF2-SHA256 con 600 000 iteraciones) antes de subir. Drive solo guarda archivos `telar-xxxx.enc` ilegibles; ni los títulos se ven.
+- **Tu contraseña no sale del dispositivo.** Ni Google, ni GitHub, ni nadie más la recibe. Si la olvidas, las historias no se pueden recuperar.
+- **Permiso mínimo.** La página pide `drive.file`: solo ve los archivos que ella misma creó, no el resto de tu Drive.
+- **Recordar en este dispositivo** guarda la clave (no la contraseña) en el navegador de ese equipo, sin posibilidad de exportarla. «Olvidar en este dispositivo» la borra.
+- **Sincronización:** al volver a la página, o cada 30 s, trae los cambios hechos en otro dispositivo. Si cambiaste la misma historia en dos lados a la vez, guarda tus cambios como copia en vez de pisar los otros.
+
+Sin Drive, la historia queda solo en ese navegador; **Guardar** descarga el `.json` y **Cargar historia** lo abre.
+
+### Configurar el acceso a Google (una vez)
+
+La página necesita un «ID de cliente» de Google, que se pega en `GOOGLE_CLIENT_ID` en `index.html`. No es secreto.
+
+1. En [Google Cloud Console](https://console.cloud.google.com/projectcreate) crea un proyecto, por ejemplo «Telar de misterios».
+2. Activa la [Google Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com) en ese proyecto.
+3. En [Google Auth Platform](https://console.cloud.google.com/auth/overview) configura la pantalla de consentimiento: tipo **Externo**, nombre de la app y tu correo. En **Público** (Audience) deja la app en modo **Prueba** y agrega tu correo como usuario de prueba.
+4. En **Clientes** (Clients) crea un cliente de tipo **Aplicación web**. En **Orígenes de JavaScript autorizados** pon `https://produit-scalaire.github.io` (y `http://localhost:8000` si quieres probar en tu PC).
+5. Copia el ID de cliente (termina en `.apps.googleusercontent.com`) en `GOOGLE_CLIENT_ID`.
 
 ## Desarrollo
 
-- Ramas: se trabaja en `dev` y se fusiona a `main` con un pull request. Cada push a `main` publica una versión.
+- Ramas: se trabaja en `dev` y se fusiona a `main` con un pull request. Cada push a `main` publica una versión del instalador y actualiza la página web.
 - Antes de fusionar a `main`, sube `version` en `package.json`; si no, la versión existente se reemplaza.
 - `npm install`, luego `npm start` abre la app; `npm test` corre las pruebas; `npm run dist:win` arma el instalador.
 - La app de escritorio es [Electron](https://www.electronjs.org/): `desktop/main.js` abre la ventana, `desktop/storage.js` lee y escribe solo dentro de la carpeta de historias.
