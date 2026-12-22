@@ -55,21 +55,29 @@
       if (!token || Date.now() > tokenExp) await signIn(false).catch(() => { throw Object.assign(new Error('La sesión de Google venció. Toca «Conectar Google Drive».'), { code: 'auth' }); });
       const r = await fetch(url, { ...opts, headers: { Authorization: `Bearer ${token}`, ...(opts.headers || {}) } });
       if (r.status === 401 && retry) { token = null; return call(url, opts, false); }
-      if (!r.ok) { let m = r.statusText; try { m = (await r.json()).error.message; } catch {} throw new Error(`Drive: ${m}`); }
+      if (!r.ok) {
+        let m = r.statusText, reason = '';
+        try { const e = (await r.json()).error; m = e.message; reason = e.errors?.[0]?.reason || ''; } catch {}
+        if (reason === 'storageQuotaExceeded' || /quota/i.test(m) && /storage/i.test(m))
+          throw Object.assign(new Error('Tu Drive está lleno. Mueve la carpeta «Telar de misterios» a una unidad compartida y vuelve a intentar.'), { code: 'quota' });
+        throw new Error(`Drive: ${m}`);
+      }
       return r;
     }
+    // Funciona también si la carpeta está en una unidad compartida.
+    const all = url => url + (url.includes('?') ? '&' : '?') + 'supportsAllDrives=true';
     const json = async (url, opts) => (await call(url, opts)).json();
     const q = s => encodeURIComponent(s);
 
     async function find(query, fields = 'files(id,name,description,version,modifiedTime)') {
-      return (await json(`${API}/files?q=${q(query + ' and trashed=false')}&fields=${q(fields)}&spaces=drive&pageSize=1000`)).files;
+      return (await json(all(`${API}/files?q=${q(query + ' and trashed=false')}&fields=${q(fields)}&corpora=allDrives&includeItemsFromAllDrives=true&pageSize=1000`))).files;
     }
 
     async function upload(meta, body, id) {
       // Multipart: metadatos + contenido en una sola petición.
       const b = 'telar' + Math.random().toString(36).slice(2);
       const data = `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${b}--`;
-      return json(`${UP}/files${id ? '/' + id : ''}?uploadType=multipart&fields=id,version,modifiedTime`, {
+      return json(all(`${UP}/files${id ? '/' + id : ''}?uploadType=multipart&fields=id,version,modifiedTime`), {
         method: id ? 'PATCH' : 'POST', headers: { 'Content-Type': `multipart/related; boundary=${b}` }, body: data });
     }
 
@@ -77,7 +85,7 @@
       if (folderId) return folderId;
       const f = await find(`mimeType='application/vnd.google-apps.folder' and appProperties has { key='telar' and value='carpeta' }`);
       if (f.length) return (folderId = f[0].id);
-      return (folderId = (await json(`${API}/files?fields=id`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      return (folderId = (await json(all(`${API}/files?fields=id`), { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: FOLDER, mimeType: 'application/vnd.google-apps.folder', appProperties: { telar: 'carpeta' } }) })).id);
     }
 
@@ -87,7 +95,7 @@
       const f = await find(`'${folderId}' in parents and appProperties has { key='telar' and value='llave' }`);
       if (!f.length) return false;
       llaveId = f[0].id;
-      llave = JSON.parse(await (await call(`${API}/files/${llaveId}?alt=media`)).text());
+      llave = JSON.parse(await (await call(all(`${API}/files/${llaveId}?alt=media`))).text());
       return true;
     }
     async function createVault(password) {
@@ -117,17 +125,19 @@
       async readFile(p) {
         const name = base(p); if (!files.has(name)) await refresh();
         const f = files.get(name); if (!f) throw new Error(`No existe ${name}`);
-        const meta = await json(`${API}/files/${f.id}?fields=version,modifiedTime`);
-        const text = await C.openFile(key, await (await call(`${API}/files/${f.id}?alt=media`)).text());
+        const meta = await json(all(`${API}/files/${f.id}?fields=version,modifiedTime`));
+        const text = await C.openFile(key, await (await call(all(`${API}/files/${f.id}?alt=media`))).text());
         f.version = meta.version; f.modifiedTime = meta.modifiedTime;
         return text;
       },
       writeFile(p, data) {
         const run = async () => {
-          const name = base(p), f = files.get(name), body = await C.sealFile(key, data);
+          const name = base(p);
+          if (!files.has(name)) await refresh();
+          const f = files.get(name), body = await C.sealFile(key, data);
           if (f) {
             // Si otro dispositivo guardó desde que abrimos el archivo, no lo pisamos.
-            const now = await json(`${API}/files/${f.id}?fields=version`);
+            const now = await json(all(`${API}/files/${f.id}?fields=version`));
             if (now.version !== f.version) throw Object.assign(new Error('Otro dispositivo cambió esta historia.'), { code: 'conflict' });
             const r = await upload({}, body, f.id);
             f.version = r.version; f.modifiedTime = r.modifiedTime;
@@ -144,11 +154,13 @@
     // ¿Cambió la historia en otro dispositivo? (se consulta al volver a la pestaña)
     async function remoteChanged(name) {
       const f = files.get(name); if (!f) return false;
-      const now = await json(`${API}/files/${f.id}?fields=version`);
+      const now = await json(all(`${API}/files/${f.id}?fields=version`));
       return now.version !== f.version;
     }
 
-    return { kind: 'drive', fs, signIn, hasVault, createVault, unlock, useKey, checkKey, remoteChanged, get key() { return key; }, get ready() { return !!key; } };
+    async function info(name) { await refresh(); return files.get(name) || null; }
+
+    return { kind: 'drive', fs, info, signIn, hasVault, createVault, unlock, useKey, checkKey, remoteChanged, get key() { return key; }, get ready() { return !!key; } };
   }
 
   // Recordar la clave en este dispositivo: se guarda como CryptoKey no exportable en IndexedDB.

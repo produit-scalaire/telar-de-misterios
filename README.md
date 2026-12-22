@@ -30,6 +30,8 @@ En **Mis historias → Conectar Google Drive**, las historias se guardan en tu D
 - **Tu contraseña no sale del dispositivo.** Ni Google, ni GitHub, ni nadie más la recibe. Si la olvidas, las historias no se pueden recuperar.
 - **Permiso mínimo.** La página pide `drive.file`: solo ve los archivos que ella misma creó, no el resto de tu Drive.
 - **Recordar en este dispositivo** guarda la clave (no la contraseña) en el navegador de ese equipo, sin posibilidad de exportarla. «Olvidar en este dispositivo» la borra.
+- **Carpeta:** «Telar de misterios», creada en Mi unidad. Puedes moverla o renombrarla, también a una **unidad compartida** (útil si Mi unidad está llena): la página la encuentra igual. Las historias tienen que quedarse dentro de ella.
+- **Si Drive rechaza un guardado** (sin espacio, sin internet), los cambios quedan cifrados en el navegador y se suben solos en cuanto se pueda.
 - **Sincronización:** al volver a la página, o cada 30 s, trae los cambios hechos en otro dispositivo. Si cambiaste la misma historia en dos lados a la vez, guarda tus cambios como copia en vez de pisar los otros.
 
 La página nunca descarga las historias como `.json` legible. Sin Drive, la historia queda solo en ese navegador; al conectar Drive se sube cifrada y se borra la copia del navegador. Para traer un `.json` antiguo, usa **Mis historias → Traer un .json antiguo…**: se guarda cifrado en Drive.

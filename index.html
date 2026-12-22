@@ -346,14 +346,16 @@ async function save(){
   if(desk?.fs&&file){
     const name=file;
     try{await desk.fs.writeFile(`${DIR}/${name}`,JSON.stringify(S,null,2),'utf8');if(name===file)dirty=false;
+      if(desk.kind==='drive')try{localStorage.removeItem('telar-pendiente')}catch{}
       status(`${desk.kind==='drive'?`Guardado y cifrado en Drive (${name.replace(/\.json$/,'')})`:`Guardado en ${DIR}/${name}`} · ${new Date().toLocaleTimeString()}`)}
     catch(err){
       if(err.code==='conflict'){
         // Otro dispositivo cambió la historia: guardamos lo de aquí como copia para no perder nada.
         file=await uniqueName(S.titulo+' (copia de este dispositivo)');try{localStorage.setItem('telar-archivo',file)}catch{}
         await save();listFiles();status(`Otro dispositivo había cambiado «${name.replace(/\.json$/,'')}». Guardé tus cambios aparte como «${file.replace(/\.json$/,'')}».`);return}
+      if(desk.kind==='drive')await keepPending(name);
       if(err.code==='auth')driveNeedsLogin(err.message);
-      else status(`No pude guardar: ${err.message}`)}
+      else status(`No pude guardar en Drive: ${err.message}${desk.kind==='drive'?' Tus cambios quedan guardados cifrados en este navegador hasta que se puedan subir.':''}`)}
   }else if(desk?.fs){
     // Sin archivo todavía: la app le pone nombre sola a partir del título y lo guarda.
     if(naming)return naming;
@@ -403,12 +405,29 @@ $('imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{snap();S=
 
 /* ---- Google Drive (solo en la página web) ---- */
 let drive=null;
+// Si Drive rechaza un guardado (sin espacio, sin internet…), los cambios quedan aquí, cifrados, hasta poder subirlos.
+async function keepPending(name){try{const old=JSON.parse(localStorage.getItem('telar-pendiente')||'null');
+  localStorage.setItem('telar-pendiente',JSON.stringify({file:name,t:old?.file===name?old.t:Date.now(),box:await TelarCripto.sealFile(drive.key,JSON.stringify(S))}))}catch{}}
+async function restorePending(){
+  let p=null;try{p=JSON.parse(localStorage.getItem('telar-pendiente'))}catch{}
+  if(!p)return false;
+  try{S=normalize(JSON.parse(await TelarCripto.openFile(drive.key,p.box)))}catch{return false}
+  file=p.file;
+  // Si otro dispositivo cambió esa historia después, lo pendiente va como copia para no pisar nada.
+  const inf=await drive.info(p.file).catch(()=>null);
+  if(inf&&p.t&&Date.parse(inf.modifiedTime)>p.t)file=await uniqueName(S.titulo+' (copia de este dispositivo)');
+  try{localStorage.setItem('telar-archivo',file)}catch{}
+  dirty=true;render();await save();
+  if(!dirty)status(`Subí a Drive los cambios de «${S.titulo}» que estaban pendientes.`);
+  return true}
+addEventListener('beforeunload',e=>{if(desk?.kind==='drive'&&dirty){e.preventDefault();e.returnValue=''}});
 function driveAvailable(){return !window.telarDesktop&&!!window.TelarDrive&&(location.protocol==='https:'||location.hostname==='localhost')}
 function driveNeedsLogin(msg){$('files').classList.add('on');$('driveBtn').hidden=false;$('driveBtn').textContent='Reconectar Google Drive';status(msg)}
 async function driveReady(){
   desk={kind:'drive',fs:drive.fs,permissions:{state:async()=>'granted'},app:{dock:{setIcon:async()=>{}}}};
   $('pwForm').hidden=true;$('driveBtn').hidden=true;$('driveOn').hidden=false;$('driveHint').hidden=true;
   const last=(()=>{try{return localStorage.getItem('telar-archivo')}catch{return null}})();
+  if(await restorePending()){listFiles();return}
   // Lo que estaba solo en este navegador se sube cifrado a Drive antes de borrar la copia legible.
   let draft=null;try{draft=localStorage.getItem('telar-borrador')}catch{}
   const own=draft&&draft!==JSON.stringify(sample());
@@ -443,7 +462,8 @@ $('pwForm').onsubmit=async e=>{e.preventDefault();const crear=$('pwForm').datase
 $('driveOff').onclick=async()=>{await TelarDrive.forgetKey();try{localStorage.removeItem('telar-drive');localStorage.removeItem('telar-archivo')}catch{}location.reload()};
 // Sincronización: al volver a la página (o cada 30 s si está a la vista) trae lo que cambió en otro dispositivo.
 async function pull(){
-  if(desk?.kind!=='drive'||!file||dirty||document.hidden)return;
+  if(desk?.kind!=='drive'||!file||document.hidden)return;
+  if(dirty){clearTimeout(saveT);save();return} // reintenta lo que no se pudo subir
   try{if(await drive.remoteChanged(file)){const sx=scrollY;await openFile(file);scrollTo(0,sx);status('Actualizada con los cambios de otro dispositivo.')}}catch{}
 }
 document.addEventListener('visibilitychange',pull);setInterval(pull,30000);
