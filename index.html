@@ -38,11 +38,21 @@ header button.main{background:var(--acc);border-color:var(--acc)}
 #eHead th{white-space:nowrap}
 #chartwrap{background:var(--field);padding:16px clamp(16px,4vw,40px) 28px}
 #chart{max-width:1240px;margin:auto;background:var(--bg);border-radius:14px;padding:16px;overflow-x:auto}
-.grid{display:grid;align-items:center;row-gap:6px;min-width:min-content}
+.grid{display:grid;align-items:center;row-gap:6px;min-width:min-content;isolation:isolate}
+#zoombar{max-width:1240px;margin:0 auto 12px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;color:var(--onfield)}
+#zoombar button{background:transparent;color:var(--onfield);border-color:#ffffff40}
+#zoombar button:disabled{opacity:.4;cursor:default}
+#zoombar .seg button[aria-pressed=true]{background:#ffffff26}
+#zoomInfo{font-size:13px;opacity:.85}
 .lbl{font-size:14px;padding-right:12px;line-height:1.25;cursor:pointer}
 .lbl small{display:block;color:var(--soft);font-size:13px}
 .sc{font-size:13px;color:var(--soft);text-align:center;padding:4px 2px;line-height:1.2;border-bottom:1px solid var(--line);align-self:end;height:100%;display:flex;flex-direction:column;justify-content:flex-end}
 .sc b{color:var(--ink);font-weight:600}
+.sc[data-e]{cursor:pointer}
+.sc.r3{border-bottom:3px solid var(--acc)}.sc.r3 b{font-size:16px}
+.sc.r1 b{font-size:12px;font-weight:400;color:var(--soft)}
+.gap button{align-self:center;min-height:32px;padding:0 9px;font-size:13px;font-weight:600;border-radius:16px;margin-top:2px}
+.gapbg{background:var(--panel);align-self:stretch;z-index:-1;margin:0 3px;border-radius:8px}
 .ten{align-self:end;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:84px}
 .ten i{display:block;width:60%;max-width:34px;background:var(--acc);opacity:.85;border-radius:4px 4px 0 0}
 .ten span{font-size:13px;color:var(--soft)}
@@ -52,17 +62,21 @@ header button.main{background:var(--acc);border-color:var(--acc)}
 .mbar.open{border-style:dashed;border-right:0;border-radius:11px 0 0 11px;margin-right:0}
 .mbar.back{background:repeating-linear-gradient(45deg,color-mix(in srgb,var(--c) 25%,transparent) 0 6px,transparent 6px 12px)}
 .mbar.sel{box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 45%,transparent)}
-.mk{justify-self:center;z-index:2;width:14px;height:14px;pointer-events:none}
+.mks{justify-self:center;z-index:2;display:flex;gap:3px;align-items:center;pointer-events:none;font-size:12px;font-weight:600}
+.mks b{background:var(--bg);border-radius:6px;padding:0 3px;line-height:1.2}
+.mk{flex:none;width:14px;height:14px}
 .mk.real{border-radius:50%;background:var(--c)}
 .mk.falsa{transform:rotate(45deg);border:2px solid var(--c);background:var(--bg);width:12px;height:12px}
 .mk.media{border-radius:50%;border:2px solid var(--c);background:linear-gradient(90deg,var(--c) 50%,var(--bg) 50%)}
 .cline{grid-column:2/-1;align-self:start;margin-top:11px;border-top:2px solid var(--line)}
-.arc{justify-self:center;align-self:start;text-align:center;font-size:12px;line-height:1.2;z-index:2;display:flex;flex-direction:column;align-items:center;gap:3px;padding-top:4px;cursor:pointer}
+.arcs{justify-self:center;align-self:start;z-index:2;display:flex;flex-direction:column;align-items:center;gap:6px}
+.arcs.many{flex-flow:row wrap;justify-content:center;gap:0 2px}
+.arc{text-align:center;font-size:12px;line-height:1.2;display:flex;flex-direction:column;align-items:center;gap:3px;padding-top:4px;cursor:pointer}
 .arc i{width:14px;height:14px;border-radius:50%;background:var(--c,var(--ink));border:2px solid var(--bg)}
 .arc span{background:var(--bg);padding:0 3px;max-width:120px;border-radius:4px}
 .cause{align-self:stretch;justify-self:center;border-left:2px dashed var(--c);opacity:.75;z-index:0}
 .sub{font-size:13px;font-weight:600;color:var(--soft);padding-top:12px}
-.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:13px;color:var(--soft);margin-top:14px}
+.legend{position:sticky;left:0;display:flex;flex-wrap:wrap;gap:16px;font-size:13px;color:var(--soft);margin-top:14px}
 .legend .mk{display:inline-block;vertical-align:-2px;margin-right:6px;--c:var(--soft)}
 main{max-width:1240px;margin:auto;padding:28px clamp(16px,4vw,40px) 60px;display:grid;gap:36px}
 h2{font:400 26px/1.1 "Young Serif",Georgia,serif;margin:0 0 4px}
@@ -81,7 +95,8 @@ td.act button{min-width:40px;padding:0 8px}
 #files ul{list-style:none;padding:0;margin:8px 0;display:flex;flex-wrap:wrap;gap:8px}
 #newname{max-width:320px}
 .sample{font-size:13px;color:var(--soft)}
-@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--soft)}.stack td:empty{display:none}td.n,td.act{width:auto}}
+@media(min-width:601px){.grid>.lbl{position:sticky;left:-16px;margin-left:-16px;padding-left:16px;z-index:3;background:var(--bg);align-self:stretch;display:flex;flex-direction:column;justify-content:center}}
+@media(max-width:600px){#zoombar{column-gap:6px}#zoombar button{padding:0 10px;font-size:15px}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--soft)}.stack td:empty{display:none}td.n,td.act{width:auto}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -102,7 +117,20 @@ td.act button{min-width:40px;padding:0 8px}
   </div>
   <div id="status">Cargando…</div>
 </header>
-<div id="chartwrap"><div id="chart"></div></div>
+<div id="chartwrap">
+  <div id="zoombar" role="group" aria-label="Zoom de la línea de tiempo">
+    <button id="zOut" aria-label="Alejar" title="Alejar (Ctrl + rueda)">−</button>
+    <div class="seg">
+      <button data-z="1" title="Solo escenas grandes">Panorama</button>
+      <button data-z="2" title="Escenas grandes y medianas">Intermedio</button>
+      <button data-z="3" title="Todas las escenas">Detalle</button>
+    </div>
+    <button id="zIn" aria-label="Acercar" title="Acercar (Ctrl + rueda)">+</button>
+    <button id="zFold" hidden>Volver a agrupar</button>
+    <span id="zoomInfo" aria-live="polite"></span>
+  </div>
+  <div id="chart"></div>
+</div>
 <main>
   <section id="files" aria-label="Archivos">
     <h2>Mis historias</h2>
@@ -168,14 +196,17 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const COLORS=['var(--c1)','var(--c2)','var(--c3)','var(--c4)','var(--c5)','var(--c6)'];
 const TIPOS={real:'Pista real',falsa:'Pista falsa',media:'Media respuesta'};
+// Tamaño de cada escena: decide a qué nivel de zoom se ve. Las historias anteriores no lo traen y cuentan como medianas.
+const RANGOS={3:'Grande',2:'Mediana',1:'Pequeña'};
+const rango=e=>RANGOS[e.rango]?+e.rango:2;
 const uid=p=>p+Math.random().toString(36).slice(2,8);
 const DIR='~/Documents/Mis historias';
 
 const sample=()=>({version:1,titulo:'La casa del lago',
  escenas:[
-  {id:'e1',titulo:'Llega la carta',crono:6},{id:'e2',titulo:'El lago, 1998',crono:1},{id:'e3',titulo:'Ana vuelve al pueblo',crono:7},
-  {id:'e4',titulo:'El diario del hermano',crono:2},{id:'e5',titulo:'La cena',crono:8},{id:'e6',titulo:'La noche del incendio',crono:3},
-  {id:'e7',titulo:'Confesión en el muelle',crono:9},{id:'e8',titulo:'Epílogo',crono:10}],
+  {id:'e1',titulo:'Llega la carta',crono:6,rango:3},{id:'e2',titulo:'El lago, 1998',crono:1,rango:1},{id:'e3',titulo:'Ana vuelve al pueblo',crono:7,rango:2},
+  {id:'e4',titulo:'El diario del hermano',crono:2,rango:2},{id:'e5',titulo:'La cena',crono:8,rango:2},{id:'e6',titulo:'La noche del incendio',crono:3,rango:3},
+  {id:'e7',titulo:'Confesión en el muelle',crono:9,rango:3},{id:'e8',titulo:'Epílogo',crono:10,rango:1}],
  misterios:[
   {id:'m1',pregunta:'¿Quién escribió la carta?',abre:'e1',cierra:'e7',peso:3},
   {id:'m2',pregunta:'¿Dónde está el hermano?',abre:'e2',cierra:'e5',peso:2},
@@ -190,62 +221,119 @@ const sample=()=>({version:1,titulo:'La casa del lago',
   {id:'a1',personaje:'c1',escena:'e1',estado:'confía en su padre',causa:''},{id:'a2',personaje:'c1',escena:'e7',estado:'rompe con su padre',causa:'m1'},
   {id:'a3',personaje:'c2',escena:'e2',estado:'promete volver',causa:''},{id:'a4',personaje:'c2',escena:'e5',estado:'decide huir otra vez',causa:'m2'}]});
 
-let S=sample(),axis='n',escView='c',sel=null,selA=null,hist=[],file=null,desk=null,dirty=false,saveT=null,naming=null;
+let S=sample(),axis='n',escView='c',sel=null,selA=null,selE=null,hist=[],file=null,desk=null,dirty=false,saveT=null,naming=null;
+// zoom: 1 = solo grandes, 2 = grandes y medianas, 3 = todas. abiertas: escenas de un grupo que se abrió a mano. cols: columnas dibujadas.
+let zoom=3,cols=[];const abiertas=new Set();
 const color=m=>COLORS[S.misterios.indexOf(m)%COLORS.length];
 const order=()=>axis==='n'?S.escenas.slice():S.escenas.slice().sort((a,b)=>(+a.crono||0)-(+b.crono||0));
 
 function status(t){$('status').textContent=t}
 
+// Reparte las escenas en columnas: una por escena visible y una por cada grupo de escenas seguidas que el zoom esconde.
+function columns(sc){
+  const L=[];
+  sc.forEach(e=>{
+    if(rango(e)>=4-zoom||abiertas.has(e.id))L.push({e,list:[e]});
+    else if(L.length&&!L.at(-1).e)L.at(-1).list.push(e);
+    else L.push({e:null,list:[e]})});
+  return L;
+}
+const ANCHO={3:'minmax(104px,1.4fr)',2:'minmax(72px,1fr)',1:'minmax(60px,.8fr)'};
+
 function chart(){
-  const sc=order(),N=sc.length,pos={};sc.forEach((e,i)=>pos[e.id]=i);
-  const nIdx={};S.escenas.forEach((e,i)=>nIdx[e.id]=i);
-  const cols=`minmax(150px,220px) repeat(${N},minmax(64px,1fr))`;
-  let h=`<div class="grid" style="grid-template-columns:${cols}">`;
+  const sc=order(),N=sc.length,ord={},pos={};sc.forEach((e,i)=>ord[e.id]=i);
+  cols=columns(sc);cols.forEach((c,i)=>c.list.forEach(e=>pos[e.id]=i));
+  const at=i=>`grid-column:${i+2}`;
+  let h=`<div class="grid" style="grid-template-columns:minmax(150px,220px) ${cols.map(c=>c.e?ANCHO[rango(c.e)]:'minmax(64px,.6fr)').join(' ')}">`;
   let r=1;
   if(axis==='n'){
-    const ten=S.escenas.map((e,i)=>S.misterios.reduce((s,m)=>{const a=nIdx[m.abre],c=m.cierra?nIdx[m.cierra]:N-1;return a!=null&&i>=a&&i<=c?s+(+m.peso||1):s},0));
-    const rev=S.escenas.map(e=>S.misterios.filter(m=>m.cierra===e.id).length);
+    // En un grupo se muestra su punto más tenso, para que alejar el zoom no esconda un pico.
+    const ten=cols.map(c=>Math.max(...c.list.map(e=>{const i=ord[e.id];return S.misterios.reduce((s,m)=>{const a=ord[m.abre],z=m.cierra?ord[m.cierra]:N-1;return a!=null&&i>=a&&i<=z?s+(+m.peso||1):s},0)})));
+    const rev=cols.map(c=>S.misterios.filter(m=>c.list.some(e=>e.id===m.cierra)).length);
     const mx=Math.max(1,...ten);
     h+=`<div class="lbl" style="grid-row:${r}">Tensión<small>misterios abiertos × peso</small></div>`;
-    ten.forEach((t,i)=>h+=`<div class="ten" style="grid-row:${r};grid-column:${i+2}"><span>${t}</span><i style="height:${Math.round(t/mx*60)}px"></i></div>`);
+    ten.forEach((t,i)=>h+=`<div class="ten" style="grid-row:${r};${at(i)}"><span>${t}</span><i style="height:${Math.round(t/mx*60)}px"></i></div>`);
     r++;
     h+=`<div class="lbl" style="grid-row:${r}"><small>revelaciones</small></div>`;
-    rev.forEach((v,i)=>h+=`<div class="rev" style="grid-row:${r};grid-column:${i+2}">${v?'●'.repeat(v):''}</div>`);
+    rev.forEach((v,i)=>h+=`<div class="rev" style="grid-row:${r};${at(i)}">${v>4?'● ×'+v:'●'.repeat(v)}</div>`);
     r++;
   }
   h+=`<div style="grid-row:${r}"></div>`;
-  sc.forEach((e,i)=>h+=`<div class="sc" style="grid-row:${r};grid-column:${i+2}"><span>${axis==='n'?i+1:'t'+esc(e.crono)}</span><b>${esc(e.titulo)}</b></div>`);
+  const num=e=>axis==='n'?ord[e.id]+1:'t'+esc(e.crono);
+  cols.forEach((c,i)=>{
+    const n=c.list.length,p=`style="grid-row:${r};${at(i)}"`;
+    if(c.e)h+=`<div class="sc r${rango(c.e)}" data-e="${esc(c.e.id)}" title="${esc(c.e.titulo)} · ${RANGOS[rango(c.e)]}" ${p}><span>${num(c.e)}</span><b>${esc(c.e.titulo)}</b></div>`;
+    else{const names=esc(c.list.map(e=>e.titulo).join(' · '));
+      h+=`<div class="sc gap" ${p}><span>${num(c.list[0])}${n>1?'–'+num(c.list[n-1]):''}</span><button data-gap="${i}" title="${names}" aria-label="Mostrar ${n} ${n===1?'escena':'escenas'}: ${names}">+${n}</button></div>`}
+  });
   r++;
   const first=r,mRow={};
   S.misterios.forEach(m=>{
     const c=color(m),a=pos[m.abre],z=m.cierra?pos[m.cierra]:null;mRow[m.id]=r;
     h+=`<div class="lbl" data-m="${esc(m.id)}" style="grid-row:${r};--c:${c}">${esc(m.pregunta)}<small>${m.cierra?'':'sigue abierto'}</small></div>`;
     if(a!=null){
-      const lo=z==null?a:Math.min(a,z),hi=z==null?N-1:Math.max(a,z);
-      const cls=['mbar',z==null?'open':'',z!=null&&z<a?'back':'',sel===m.id?'sel':''].join(' ');
+      const lo=z==null?a:Math.min(a,z),hi=z==null?cols.length-1:Math.max(a,z);
+      const cls=['mbar',z==null?'open':'',z!=null&&ord[m.cierra]<ord[m.abre]?'back':'',sel===m.id?'sel':''].join(' ');
       h+=`<div class="${cls}" data-m="${esc(m.id)}" title="${esc(m.pregunta)}" style="grid-row:${r};grid-column:${lo+2}/${hi+3};--c:${c}"></div>`;
     }
-    S.pistas.filter(p=>p.misterio===m.id&&pos[p.escena]!=null).forEach(p=>
-      h+=`<div class="mk ${esc(p.tipo)}" title="${esc(TIPOS[p.tipo])}" style="grid-row:${r};grid-column:${pos[p.escena]+2};--c:${c}"></div>`);
+    cols.forEach((col,i)=>{
+      const ps=S.pistas.filter(p=>p.misterio===m.id&&pos[p.escena]===i);if(!ps.length)return;
+      const show=ps.length>3?ps.slice(0,1):ps;
+      h+=`<div class="mks" style="grid-row:${r};${at(i)};--c:${c}">${show.map(p=>`<i class="mk ${esc(p.tipo)}"></i>`).join('')}${ps.length>show.length?`<b>+${ps.length-show.length}</b>`:''}</div>`});
     r++;
   });
   if(!S.misterios.length){h+=`<div class="lbl" style="grid-row:${r};grid-column:1/-1;color:var(--soft)">Aún no hay misterios. Agrega el primero abajo.</div>`;r++}
   h+=`<div class="sub" style="grid-row:${r};grid-column:1/-1">ARCOS DE PERSONAJE</div>`;r++;
   S.personajes.forEach(p=>{
     h+=`<div class="lbl" style="grid-row:${r}"><b>${esc(p.nombre)}</b></div><div class="cline" style="grid-row:${r}"></div>`;
-    S.arcos.filter(a=>a.personaje===p.id&&pos[a.escena]!=null).forEach(a=>{
-      const m=S.misterios.find(x=>x.id===a.causa),c=m?color(m):'var(--ink)';
-      h+=`<div class="arc" data-a="${esc(a.id)}" title="${esc(a.estado)}${m?' · por: '+esc(m.pregunta):''}" style="grid-row:${r};grid-column:${pos[a.escena]+2};--c:${c}"><i></i><span>${esc(a.estado)}</span></div>`;
-      if(m&&mRow[m.id]!=null)h+=`<div class="cause" style="grid-row:${mRow[m.id]}/${r};grid-column:${pos[a.escena]+2};--c:${c}"></div>`;
+    cols.forEach((col,i)=>{
+      const as=S.arcos.filter(a=>a.personaje===p.id&&pos[a.escena]===i);if(!as.length)return;
+      h+=`<div class="arcs${col.e?'':' many'}" style="grid-row:${r};${at(i)}">`;
+      let lines='';
+      as.forEach(a=>{
+        const m=S.misterios.find(x=>x.id===a.causa),c=m?color(m):'var(--ink)';
+        h+=`<div class="arc" data-a="${esc(a.id)}" title="${esc(a.estado)}${m?' · por: '+esc(m.pregunta):''}" style="--c:${c}"><i></i>${col.e?`<span>${esc(a.estado)}</span>`:''}</div>`;
+        if(m&&mRow[m.id]!=null)lines+=`<div class="cause" style="grid-row:${mRow[m.id]}/${r};${at(i)};--c:${c}"></div>`;
+      });
+      h+='</div>'+lines;
     });
     r++;
   });
   if(!S.personajes.length){h+=`<div class="lbl" style="grid-row:${r};grid-column:1/-1;color:var(--soft)">Aún no hay personajes. Agrégalos abajo.</div>`;r++}
-  sc.forEach((e,i)=>h+=`<div class="vline" style="grid-row:${first}/${r};grid-column:${i+2}"></div>`);
+  cols.forEach((c,i)=>h+=c.e?`<div class="vline" style="grid-row:${first}/${r};${at(i)}"></div>`:`<div class="gapbg" style="grid-row:1/${r};${at(i)}"></div>`);
   h+='</div>';
-  h+=`<div class="legend"><span><i class="mk real"></i>pista real</span><span><i class="mk falsa"></i>pista falsa</span><span><i class="mk media"></i>media respuesta</span><span>barra punteada: misterio sin resolver</span><span>línea punteada vertical: la revelación que cambia al personaje</span>${axis==='c'?'<span>barra rayada: se resuelve antes (en el tiempo) de plantearse</span>':''}</div>`;
+  h+=`<div class="legend"><span><i class="mk real"></i>pista real</span><span><i class="mk falsa"></i>pista falsa</span><span><i class="mk media"></i>media respuesta</span><span>barra punteada: misterio sin resolver</span><span>línea punteada vertical: la revelación que cambia al personaje</span>${axis==='c'?'<span>barra rayada: se resuelve antes (en el tiempo) de plantearse</span>':''}${cols.some(c=>!c.e)?'<span>columna gris con +N: escenas más pequeñas agrupadas, tócala para abrirlas</span>':''}</div>`;
   $('chart').innerHTML=h;
+  const vis=cols.filter(c=>c.e).length;
+  document.querySelectorAll('#zoombar [data-z]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.z===zoom));
+  $('zOut').disabled=zoom===1;$('zIn').disabled=zoom===3;$('zFold').hidden=!sc.some(e=>abiertas.has(e.id)&&rango(e)<4-zoom);
+  $('zoomInfo').textContent=N&&!vis?`Ninguna escena es ${zoom===1?'grande':'grande ni mediana'} todavía. Dale tamaño en la lista de Escenas.`:vis<N?`Se ven ${vis} de ${N} escenas`:'';
 }
+
+/* ---- zoom ---- */
+// Redibuja sin perder el lugar: la escena que estaba bajo x (o en el centro) sigue ahí después del cambio.
+function keepPlace(x,change){
+  const box=$('chart'),mid=el=>{const b=el.getBoundingClientRect();return b.left+b.width/2},cells=()=>[...box.querySelectorAll('.sc')];
+  if(x==null){const b=box.getBoundingClientRect();x=b.left+b.width/2}
+  let k=-1,best=Infinity;cells().forEach((el,i)=>{const d=Math.abs(mid(el)-x);if(d<best){best=d;k=i}});
+  const L=cols[k]?.list,id=L?.[L.length>>1].id,from=k<0?0:mid(cells()[k]);
+  change();chart();
+  const j=cols.findIndex(c=>c.list.some(e=>e.id===id));if(j>=0)box.scrollLeft+=mid(cells()[j])-from;
+}
+function setZoom(z,x){z=Math.min(3,Math.max(1,z));if(z===zoom&&!abiertas.size)return;keepPlace(x,()=>{zoom=z;abiertas.clear()})}
+document.querySelectorAll('#zoombar [data-z]').forEach(b=>b.onclick=()=>setZoom(+b.dataset.z));
+$('zOut').onclick=()=>setZoom(zoom-1);$('zIn').onclick=()=>setZoom(zoom+1);
+$('zFold').onclick=()=>setZoom(zoom);
+// Ctrl + rueda (o pellizco en el trackpad): un paso por gesto.
+let wAcc=0,wLast=0;
+$('chart').addEventListener('wheel',e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();
+  if(e.timeStamp-wLast<250)return;wAcc+=e.deltaMode?e.deltaY*30:e.deltaY;
+  if(Math.abs(wAcc)>=50){setZoom(zoom+(wAcc<0?1:-1),e.clientX);wAcc=0;wLast=e.timeStamp}},{passive:false});
+// Pellizco con dos dedos en el celular.
+let pinch=0;const spread=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+$('chart').addEventListener('touchstart',e=>{pinch=e.touches.length===2?spread(e.touches):0},{passive:true});
+$('chart').addEventListener('touchmove',e=>{if(!pinch||e.touches.length!==2)return;e.preventDefault();
+  const q=spread(e.touches)/pinch;if(q>1.35||q<.74){setZoom(zoom+(q>1?1:-1),(e.touches[0].clientX+e.touches[1].clientX)/2);pinch=spread(e.touches)}},{passive:false});
 
 const opts=(sel,withOpen)=>(withOpen?`<option value="">sigue abierto</option>`:'')+S.escenas.map((e,i)=>`<option value="${esc(e.id)}"${e.id===sel?' selected':''}>${i+1}. ${esc(e.titulo)}</option>`).join('');
 
@@ -276,10 +364,12 @@ function tables(){
   $('eC').setAttribute('aria-pressed',C);$('eN').setAttribute('aria-pressed',!C);
   $('eHint').textContent=C?'Ordenadas por cuándo pasan (1 = lo más antiguo). Las flechas mueven la escena antes o después en el tiempo. En «Se lee en» escribe en qué lugar del libro va (1 = la primera que se lee).'
     :'Ordenadas como se leen. Las flechas mueven la escena antes o después en el libro; «Cuándo pasa» ordena el eje cronológico (1 = lo más antiguo).';
-  $('eHead').innerHTML=C?'<th>Cuándo pasa</th><th>Escena</th><th>Se lee en</th><th></th>':'<th>#</th><th>Escena</th><th>Cuándo pasa</th><th></th>';
+  $('eHint').textContent+=' El tamaño decide con qué zoom se ve: las grandes siempre, las medianas desde Intermedio y las pequeñas solo en Detalle.';
+  $('eHead').innerHTML=C?'<th>Cuándo pasa</th><th>Escena</th><th>Se lee en</th><th>Tamaño</th><th></th>':'<th>#</th><th>Escena</th><th>Cuándo pasa</th><th>Tamaño</th><th></th>';
   $('tE').innerHTML=rows.map(e=>{const i=S.escenas.indexOf(e);
    const num=`<input data-k="crono" type="number" value="${esc(e.crono)}" aria-label="Cuándo pasa" style="max-width:110px">`,tit=`<input data-k="titulo" value="${esc(e.titulo)}" aria-label="Escena">`;
-   return `<tr data-i="${i}">${C?`<td>${num}</td><td>${tit}</td><td><input data-k="lee" type="number" min="1" max="${S.escenas.length}" value="${i+1}" aria-label="Se lee en" style="max-width:90px"></td>`:`<td class="n">${i+1}</td><td>${tit}</td><td>${num}</td>`}
+   const tam=`<td><select data-k="rango" aria-label="Tamaño">${[3,2,1].map(v=>`<option value="${v}"${rango(e)===v?' selected':''}>${RANGOS[v]}</option>`).join('')}</select></td>`;
+   return `<tr data-i="${i}" class="${selE===e.id?'sel':''}">${C?`<td>${num}</td><td>${tit}</td><td><input data-k="lee" type="number" min="1" max="${S.escenas.length}" value="${i+1}" aria-label="Se lee en" style="max-width:90px"></td>`:`<td class="n">${i+1}</td><td>${tit}</td><td>${num}</td>`}${tam}
    <td class="act"><button data-a="up" aria-label="${C?'Antes en el tiempo':'Subir'}">↑</button> <button data-a="down" aria-label="${C?'Después en el tiempo':'Bajar'}">↓</button> <button data-a="del" aria-label="Borrar escena">✕</button></td></tr>`}).join('');
 }
 // Escenas por cuándo pasan; si dos empatan, va primero la que se lee antes.
@@ -296,7 +386,7 @@ function bindTable(id,list,onDel,onMove){
   const tb=$(id);
   tb.addEventListener('focusin',e=>{if(e.target.matches('input'))e.target.dataset.was='1'});
   tb.addEventListener('input',e=>{const t=e.target,i=+t.closest('tr').dataset.i,k=t.dataset.k;if(!k||k==='lee')return;
-    if(t.dataset.was){snap();delete t.dataset.was}
+    if(t.dataset.was||t.tagName==='SELECT'){snap();delete t.dataset.was}
     list()[i][k]=t.tagName==='SELECT'?t.value:(t.type==='number'?t.value:t.value);changed(t.tagName==='SELECT')});
   tb.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+b.closest('tr').dataset.i,L=list();snap();
     if(b.dataset.a==='del')onDel(i);
@@ -323,10 +413,13 @@ $('addM').onclick=()=>{if(!S.escenas.length){status('Primero agrega una escena.'
 $('addP').onclick=()=>{if(!S.misterios.length||!S.escenas.length){status('Necesitas al menos un misterio y una escena.');return}snap();S.pistas.push({id:uid('p'),misterio:(S.misterios.find(m=>m.id===sel)||S.misterios[0]).id,escena:S.escenas[0].id,tipo:'real'});changed(true)};
 $('addC').onclick=()=>{snap();S.personajes.push({id:uid('c'),nombre:'Nuevo personaje'});changed(true);$('tC').lastElementChild?.querySelector('input')?.select()};
 $('addA').onclick=()=>{if(!S.personajes.length||!S.escenas.length){status('Necesitas al menos un personaje y una escena.');return}snap();const a={id:uid('a'),personaje:S.personajes[0].id,escena:S.escenas[0].id,estado:'nuevo estado',causa:sel||''};S.arcos.push(a);selA=a.id;changed(true);$('tA').lastElementChild?.querySelector('input')?.select()};
-$('addE').onclick=()=>{snap();const mx=Math.max(0,...S.escenas.map(e=>+e.crono||0));S.escenas.push({id:uid('e'),titulo:'Nueva escena',crono:mx+1});changed(true);$('tE').lastElementChild?.querySelector('input')?.select()};
+$('addE').onclick=()=>{snap();const mx=Math.max(0,...S.escenas.map(e=>+e.crono||0));S.escenas.push({id:uid('e'),titulo:'Nueva escena',crono:mx+1,rango:2});changed(true);$('tE').lastElementChild?.querySelector('input')?.select()};
 $('title').addEventListener('focus',()=>snap());
 $('title').addEventListener('input',e=>{S.titulo=e.target.value;dirty=true;schedule()});
-$('chart').addEventListener('click',e=>{const ar=e.target.closest('[data-a]');if(ar){selA=ar.dataset.a;render();const row=[...$('tA').rows].find(r=>r.classList.contains('sel'));row?.scrollIntoView({block:'center',behavior:'smooth'});row?.querySelector('input')?.focus({preventScroll:true});return}
+$('chart').addEventListener('click',e=>{
+  const g=e.target.closest('[data-gap]');if(g){const L=cols[g.dataset.gap].list,b=g.getBoundingClientRect();keepPlace(b.left+b.width/2,()=>L.forEach(x=>abiertas.add(x.id)));return}
+  const es=e.target.closest('[data-e]');if(es){selE=es.dataset.e;render();const row=[...$('tE').rows].find(r=>r.classList.contains('sel'));row?.scrollIntoView({block:'center',behavior:'smooth'});row?.querySelector('select')?.focus({preventScroll:true});return}
+  const ar=e.target.closest('[data-a]');if(ar){selA=ar.dataset.a;render();const row=[...$('tA').rows].find(r=>r.classList.contains('sel'));row?.scrollIntoView({block:'center',behavior:'smooth'});row?.querySelector('input')?.focus({preventScroll:true});return}
   const t=e.target.closest('[data-m]');if(!t)return;sel=t.dataset.m;render();
   const row=[...$('tM').rows].find(r=>r.classList.contains('sel'));row?.scrollIntoView({block:'center',behavior:'smooth'});row?.querySelector('input')?.focus({preventScroll:true})});
 const setAxis=a=>{axis=a;$('axN').setAttribute('aria-pressed',a==='n');$('axC').setAttribute('aria-pressed',a==='c');chart()};
@@ -381,14 +474,14 @@ async function listFiles(){
   }catch(err){if(err.code==='auth')driveNeedsLogin(err.message);$('filesHint').textContent=`No pude leer ${desk.kind==='drive'?'Drive':'la carpeta'} (${err.message}).`}
 }
 async function openFile(name){
-  try{const d=normalize(JSON.parse(await desk.fs.readFile(`${DIR}/${name}`,'utf8')));S=d;file=name;hist=[];sel=null;
+  try{const d=normalize(JSON.parse(await desk.fs.readFile(`${DIR}/${name}`,'utf8')));if(name!==file)abiertas.clear();S=d;file=name;hist=[];sel=null;
     dirty=false;try{localStorage.setItem('telar-archivo',name)}catch{}render();listFiles();status(desk.kind==='drive'?`Abierta «${name.replace(/\.json$/,'')}» desde Drive`:`Abierto ${DIR}/${name}`)}
   catch(err){status(`No pude abrir ${name}: ${err.message}`)}
 }
 $('fileBtn').onclick=()=>{const f=$('files');f.classList.toggle('on');if(f.classList.contains('on')){listFiles();f.scrollIntoView({behavior:'smooth'})}};
 $('newBtn').onclick=async()=>{
   const t=$('newname').value.trim()||'Historia nueva';
-  S={version:1,titulo:t,escenas:[{id:uid('e'),titulo:'Primera escena',crono:1}],misterios:[],pistas:[],personajes:[],arcos:[]};hist=[];sel=null;$('newname').value='';
+  S={version:1,titulo:t,escenas:[{id:uid('e'),titulo:'Primera escena',crono:1,rango:2}],misterios:[],pistas:[],personajes:[],arcos:[]};hist=[];sel=null;abiertas.clear();$('newname').value='';
   if(desk?.fs){let n=fname(t)+'.json';try{n=await uniqueName(t)}catch{}file=n;try{localStorage.setItem('telar-archivo',n)}catch{}}
   render();await save();listFiles()};
 // Guardar: escribe ya mismo (en Drive cifrado, o en la carpeta de la app de escritorio). Nunca descarga un .json legible.
@@ -426,7 +519,7 @@ async function driveReady(){
   if(await restorePending()){listFiles();return}
   // Lo que estaba solo en este navegador se sube cifrado a Drive antes de borrar la copia legible.
   let draft=null;try{draft=localStorage.getItem('telar-borrador')}catch{}
-  const own=draft&&draft!==JSON.stringify(sample());
+  const own=draft&&draft!==JSON.stringify(sample())&&draft!==JSON.stringify(sample(),(k,v)=>k==='rango'?undefined:v); // el ejemplo, con o sin tamaños, no se sube
   if(own){const cur=S;try{S=normalize(JSON.parse(draft));const n=await uniqueName(S.titulo);file=n;await save()}catch(err){status(`No pude subir la historia de este navegador: ${err.message}`);S=cur;return}
     if(file)try{localStorage.removeItem('telar-borrador')}catch{}}
   else try{localStorage.removeItem('telar-borrador')}catch{}
