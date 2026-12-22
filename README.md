@@ -32,7 +32,7 @@ En **Mis historias → Conectar Google Drive**, las historias se guardan en tu D
 - **Recordar en este dispositivo** guarda la clave (no la contraseña) en el navegador de ese equipo, sin posibilidad de exportarla. «Olvidar en este dispositivo» la borra.
 - **Sincronización:** al volver a la página, o cada 30 s, trae los cambios hechos en otro dispositivo. Si cambiaste la misma historia en dos lados a la vez, guarda tus cambios como copia en vez de pisar los otros.
 
-Sin Drive, la historia queda solo en ese navegador; **Guardar** descarga el `.json` y **Cargar historia** lo abre.
+La página nunca descarga las historias como `.json` legible. Sin Drive, la historia queda solo en ese navegador; al conectar Drive se sube cifrada y se borra la copia del navegador. Para traer un `.json` antiguo, usa **Mis historias → Traer un .json antiguo…**: se guarda cifrado en Drive.
 
 ### Configurar el acceso a Google (una vez)
 
