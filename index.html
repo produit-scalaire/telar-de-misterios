@@ -97,7 +97,6 @@ td.act button{min-width:40px;padding:0 8px}
       </div>
       <button id="undo" title="Deshacer (Ctrl+Z)">Deshacer</button>
       <button id="saveBtn" title="Guardar (Ctrl+S)">Guardar</button>
-      <button id="loadBtn" title="Cargar una historia desde un archivo .json">Cargar historia</button>
       <button id="fileBtn" class="main">Mis historias</button>
     </div>
   </div>
@@ -125,7 +124,7 @@ td.act button{min-width:40px;padding:0 8px}
     <p class="hint" id="filesHint"></p>
     <ul id="fileList"></ul>
     <div class="bar"><input id="newname" placeholder="Nombre de la nueva historia"><button id="newBtn" class="main">Crear historia nueva</button></div>
-    <div class="bar" style="margin-top:12px"><button id="copyBtn">Copiar como texto (JSON)</button><label><button id="impBtn" type="button">Abrir archivo .json…</button><input id="imp" type="file" accept=".json,application/json" hidden></label></div>
+    <div class="bar" style="margin-top:12px"><label><button id="impBtn" type="button">Traer un .json antiguo…</button><input id="imp" type="file" accept=".json,application/json" hidden></label></div>
   </section>
   <section>
     <h2>Misterios</h2>
@@ -340,21 +339,23 @@ addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!e.target
 /* ---- guardado ---- */
 function normalize(d){if(!d||!Array.isArray(d.escenas))throw new Error('No parece un archivo de historia.');
   return {version:1,titulo:d.titulo||'Sin título',escenas:d.escenas,misterios:(d.misterios||[]).map(m=>({...m,peso:m.peso??m.importancia??2})),pistas:d.pistas||[],personajes:d.personajes||[],arcos:d.arcos||[]}}
-function local(){try{localStorage.setItem('telar-borrador',JSON.stringify(S))}catch{}}
+function local(){if(desk?.kind==='drive')return;try{localStorage.setItem('telar-borrador',JSON.stringify(S))}catch{}}
 function schedule(){clearTimeout(saveT);saveT=setTimeout(save,desk?.kind==='drive'?1500:700)}
 async function save(){
   local();
   if(desk?.fs&&file){
     const name=file;
     try{await desk.fs.writeFile(`${DIR}/${name}`,JSON.stringify(S,null,2),'utf8');if(name===file)dirty=false;
+      if(desk.kind==='drive')try{localStorage.removeItem('telar-pendiente')}catch{}
       status(`${desk.kind==='drive'?`Guardado y cifrado en Drive (${name.replace(/\.json$/,'')})`:`Guardado en ${DIR}/${name}`} · ${new Date().toLocaleTimeString()}`)}
     catch(err){
       if(err.code==='conflict'){
         // Otro dispositivo cambió la historia: guardamos lo de aquí como copia para no perder nada.
         file=await uniqueName(S.titulo+' (copia de este dispositivo)');try{localStorage.setItem('telar-archivo',file)}catch{}
         await save();listFiles();status(`Otro dispositivo había cambiado «${name.replace(/\.json$/,'')}». Guardé tus cambios aparte como «${file.replace(/\.json$/,'')}».`);return}
+      if(desk.kind==='drive')await keepPending(name);
       if(err.code==='auth')driveNeedsLogin(err.message);
-      else status(`No pude guardar: ${err.message}`)}
+      else status(`No pude guardar en Drive: ${err.message}${desk.kind==='drive'?' Tus cambios quedan guardados cifrados en este navegador hasta que se puedan subir.':''}`)}
   }else if(desk?.fs){
     // Sin archivo todavía: la app le pone nombre sola a partir del título y lo guarda.
     if(naming)return naming;
@@ -369,7 +370,7 @@ async function uniqueName(t){await desk.fs.mkdir(DIR,{recursive:true});let n=fna
 
 async function listFiles(){
   const ul=$('fileList');ul.innerHTML='';
-  if(!desk?.fs){$('filesHint').textContent=driveAvailable()?'Mientras no conectes Drive, la historia se guarda solo en este navegador. También puedes copiarla o abrir un .json.':'En el navegador no puedo tocar tu disco. Instala la app y cada historia se guardará como archivo en Documentos/Mis historias. Mientras tanto puedes copiar o abrir un .json.';return}
+  if(!desk?.fs){$('filesHint').textContent=driveAvailable()?'Mientras no conectes Drive, la historia se guarda solo en este navegador. Al conectarlo, la subo cifrada y borro la copia de aquí.':'En el navegador no puedo tocar tu disco. Instala la app y cada historia se guardará como archivo en Documentos/Mis historias. Mientras tanto puedes copiar o abrir un .json.';return}
   try{
     await desk.fs.mkdir(DIR,{recursive:true});
     const ents=(await desk.fs.readdir(DIR)).filter(e=>e.isFile&&e.name.endsWith('.json'));
@@ -391,15 +392,12 @@ $('newBtn').onclick=async()=>{
   S={version:1,titulo:t,escenas:[{id:uid('e'),titulo:'Primera escena',crono:1}],misterios:[],pistas:[],personajes:[],arcos:[]};hist=[];sel=null;$('newname').value='';
   if(desk?.fs){let n=fname(t)+'.json';try{n=await uniqueName(t)}catch{}file=n;try{localStorage.setItem('telar-archivo',n)}catch{}}
   render();await save();listFiles()};
-$('copyBtn').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(S,null,2));status('Copiado. Pégalo en un archivo .json para respaldarlo.')}catch{status('No pude copiar al portapapeles.')}};
 $('impBtn').onclick=()=>$('imp').click();
-$('loadBtn').onclick=()=>$('imp').click();
-// Guardar: en la app escribe el archivo ya mismo; en el navegador descarga la historia como .json.
+// Guardar: escribe ya mismo (en Drive cifrado, o en la carpeta de la app de escritorio). Nunca descarga un .json legible.
 async function saveNow(){
   if(desk?.fs){clearTimeout(saveT);await save();return}
-  local();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,2)],{type:'application/json'}));
-  a.download=fname(S.titulo)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
-  status(`Descargado ${a.download}. Para retomarla, usa «Cargar historia».`)}
+  local();$('files').classList.add('on');listFiles();
+  status(driveAvailable()?'Por ahora está solo en este navegador. Conecta Google Drive para guardarla cifrada.':'Guardado en este navegador.')}
 $('saveBtn').onclick=saveNow;
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();saveNow()}});
 $('imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{snap();S=normalize(JSON.parse(await f.text()));sel=null;render();
@@ -407,14 +405,37 @@ $('imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{snap();S=
 
 /* ---- Google Drive (solo en la página web) ---- */
 let drive=null;
+// Si Drive rechaza un guardado (sin espacio, sin internet…), los cambios quedan aquí, cifrados, hasta poder subirlos.
+async function keepPending(name){try{const old=JSON.parse(localStorage.getItem('telar-pendiente')||'null');
+  localStorage.setItem('telar-pendiente',JSON.stringify({file:name,t:old?.file===name?old.t:Date.now(),box:await TelarCripto.sealFile(drive.key,JSON.stringify(S))}))}catch{}}
+async function restorePending(){
+  let p=null;try{p=JSON.parse(localStorage.getItem('telar-pendiente'))}catch{}
+  if(!p)return false;
+  try{S=normalize(JSON.parse(await TelarCripto.openFile(drive.key,p.box)))}catch{return false}
+  file=p.file;
+  // Si otro dispositivo cambió esa historia después, lo pendiente va como copia para no pisar nada.
+  const inf=await drive.info(p.file).catch(()=>null);
+  if(inf&&p.t&&Date.parse(inf.modifiedTime)>p.t)file=await uniqueName(S.titulo+' (copia de este dispositivo)');
+  try{localStorage.setItem('telar-archivo',file)}catch{}
+  dirty=true;render();await save();
+  if(!dirty)status(`Subí a Drive los cambios de «${S.titulo}» que estaban pendientes.`);
+  return true}
+addEventListener('beforeunload',e=>{if(desk?.kind==='drive'&&dirty){e.preventDefault();e.returnValue=''}});
 function driveAvailable(){return !window.telarDesktop&&!!window.TelarDrive&&(location.protocol==='https:'||location.hostname==='localhost')}
 function driveNeedsLogin(msg){$('files').classList.add('on');$('driveBtn').hidden=false;$('driveBtn').textContent='Reconectar Google Drive';status(msg)}
 async function driveReady(){
   desk={kind:'drive',fs:drive.fs,permissions:{state:async()=>'granted'},app:{dock:{setIcon:async()=>{}}}};
   $('pwForm').hidden=true;$('driveBtn').hidden=true;$('driveOn').hidden=false;$('driveHint').hidden=true;
   const last=(()=>{try{return localStorage.getItem('telar-archivo')}catch{return null}})();
-  if(last&&await drive.fs.exists(`${DIR}/${last}`).catch(()=>false))await openFile(last);
-  else{file=null;await save()}
+  if(await restorePending()){listFiles();return}
+  // Lo que estaba solo en este navegador se sube cifrado a Drive antes de borrar la copia legible.
+  let draft=null;try{draft=localStorage.getItem('telar-borrador')}catch{}
+  const own=draft&&draft!==JSON.stringify(sample());
+  if(own){const cur=S;try{S=normalize(JSON.parse(draft));const n=await uniqueName(S.titulo);file=n;await save()}catch(err){status(`No pude subir la historia de este navegador: ${err.message}`);S=cur;return}
+    if(file)try{localStorage.removeItem('telar-borrador')}catch{}}
+  else try{localStorage.removeItem('telar-borrador')}catch{}
+  if(!own){if(last&&await drive.fs.exists(`${DIR}/${last}`).catch(()=>false))await openFile(last);else{file=null;await save()}}
+  else{try{localStorage.setItem('telar-archivo',file)}catch{}status(`Subí «${S.titulo}» de este navegador a Drive, cifrada.`)}
   listFiles();
 }
 $('driveBtn').onclick=async()=>{
@@ -441,7 +462,8 @@ $('pwForm').onsubmit=async e=>{e.preventDefault();const crear=$('pwForm').datase
 $('driveOff').onclick=async()=>{await TelarDrive.forgetKey();try{localStorage.removeItem('telar-drive');localStorage.removeItem('telar-archivo')}catch{}location.reload()};
 // Sincronización: al volver a la página (o cada 30 s si está a la vista) trae lo que cambió en otro dispositivo.
 async function pull(){
-  if(desk?.kind!=='drive'||!file||dirty||document.hidden)return;
+  if(desk?.kind!=='drive'||!file||document.hidden)return;
+  if(dirty){clearTimeout(saveT);save();return} // reintenta lo que no se pudo subir
   try{if(await drive.remoteChanged(file)){const sx=scrollY;await openFile(file);scrollTo(0,sx);status('Actualizada con los cambios de otro dispositivo.')}}catch{}
 }
 document.addEventListener('visibilitychange',pull);setInterval(pull,30000);
