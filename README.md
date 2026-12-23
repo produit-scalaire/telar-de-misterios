@@ -5,7 +5,7 @@ Herramienta para planear la tensión de una novela o un cuento.
 - Cada **misterio** es una barra sobre el eje de escenas, desde que se plantea hasta que se resuelve.
 - Encima se marcan las **pistas** reales y falsas, y arriba una **curva de tensión**.
 - Se puede alternar entre **orden de lectura** y **orden cronológico**.
-- Cada escena tiene un **tamaño** (grande, mediana o pequeña) y el gráfico tiene tres niveles de **zoom**: Panorama muestra solo las grandes, Intermedio suma las medianas y Detalle las muestra todas. Las que no caben en el nivel quedan agrupadas en una columna «+N» que se abre al tocarla. También funciona Ctrl + rueda, o pellizcar en el celular.
+- Las escenas forman una **jerarquía numerada** (1, 1.1, 1.2, 2…): en la lista de Escenas, → mete una escena dentro de la anterior y ← la saca. Los números siguen el orden cronológico. El **zoom** del gráfico elige hasta qué nivel se ve; lo más profundo queda agrupado en una columna «+N» que se abre al tocarla. También funciona Ctrl + rueda, o pellizcar en el celular.
 - Debajo hay un **carril por personaje** con sus cambios, unidos por líneas punteadas a la revelación que los provoca.
 
 ## Instalar en Windows
