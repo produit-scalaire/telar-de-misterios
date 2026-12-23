@@ -417,7 +417,7 @@ function bindTable(id,list,onDel,onMove){
     list()[i][k]=t.tagName==='SELECT'?t.value:(t.type==='number'?t.value:t.value);changed(t.tagName==='SELECT')});
   tb.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+b.closest('tr').dataset.i,L=list();snap();
     if(b.dataset.a==='del')onDel(i);
-    else if(onMove&&onMove(i,b.dataset.a)!==false){changed(true);return}
+    else if(onMove){const refocus=onMove(i,b.dataset.a);if(refocus){changed(true);refocus();return}}
     if(b.dataset.a==='up'&&i>0)[L[i-1],L[i]]=[L[i],L[i-1]];
     if(b.dataset.a==='down'&&i<L.length-1)[L[i+1],L[i]]=[L[i],L[i+1]];
     changed(true)});
@@ -431,9 +431,9 @@ bindTable('tE',()=>S.escenas,i=>{const id=S.escenas[i].id;
   const {L,M}=tree(),k=L.indexOf(S.escenas[i]),j=blockEnd(L,M,k);L.forEach((e,n)=>e.nivel=M.get(e.id).d-(n>k&&n<j?1:0));
   S.escenas.splice(i,1);
   S.pistas=S.pistas.filter(p=>p.escena!==id);S.arcos=S.arcos.filter(a=>a.escena!==id);S.misterios.forEach(m=>{if(m.abre===id)m.abre=S.escenas[0]?.id||'';if(m.cierra===id)m.cierra=''})},
-  (i,a)=>{if(escView!=='c')return false;const id=S.escenas[i].id;editTree(i,a);
+  (i,a)=>{if(escView!=='c')return null;const id=S.escenas[i].id;editTree(i,a);
     // El foco sigue a la escena, para poder pulsar varias veces seguidas (o escribir el título de la nueva).
-    setTimeout(()=>{const row=x=>[...$('tE').rows].find(r=>r.dataset.id===x);if(a==='sub')row(selE)?.querySelector('[data-k=titulo]').select();else row(id)?.querySelector(`[data-a=${a}]`)?.focus()})});
+    return ()=>{const row=x=>[...$('tE').rows].find(r=>r.dataset.id===x);if(a==='sub')row(selE)?.querySelector('[data-k=titulo]').select();else row(id)?.querySelector(`[data-a=${a}]`)?.focus()}});
 // «Se lee en»: al confirmar el número, la escena pasa a ese lugar del libro.
 $('tE').addEventListener('change',e=>{const t=e.target;if(t.dataset.k!=='lee')return;const i=+t.closest('tr').dataset.i,N=S.escenas.length;
   const j=Math.min(N,Math.max(1,Math.round(+t.value)||i+1))-1;if(j===i){t.value=i+1;return}
